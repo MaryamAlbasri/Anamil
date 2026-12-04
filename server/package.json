@@ -6,7 +6,9 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "seed": "node src/seed/index.js",
+    "seed:check": "node src/seed/index.js --check"
   },
   "engines": {
     "node": ">=20"
