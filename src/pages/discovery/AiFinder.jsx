@@ -2,47 +2,67 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
+import { api } from '../../api/client'
 
-const rules = [
-  { words: ['calm', 'relax', 'quiet', 'peace'], id: 'pottery', name: 'Pottery', reason: 'Calm, hands-on and relaxing. Ideal for weekend classes.' },
-  { words: ['calm', 'focus', 'write', 'art'], id: 'calligraphy', name: 'Calligraphy', reason: 'Quiet and focused. You only need pens, ink and paper to start.' },
-  { words: ['outdoor', 'travel', 'nature', 'camera', 'photo'], id: 'photography', name: 'Photography', reason: 'Gets you outside and noticing details. Start with any camera.' },
-  { words: ['clothes', 'fashion', 'fix', 'make'], id: 'sewing', name: 'Sewing', reason: 'Make and fix your own clothes. Very practical.' },
-  { words: ['build', 'wood', 'tools', 'make'], id: 'woodwork', name: 'Woodwork', reason: 'Build real objects you can use at home.' },
-  { words: ['color', 'pattern', 'textile', 'home'], id: 'weaving', name: 'Weaving', reason: 'Colorful and meditative. Great for home decor.' },
-]
-
-function fakeAiMatch(text) {
-  const lower = text.toLowerCase()
-  return rules
-    .map((r) => ({ ...r, score: r.words.filter((w) => lower.includes(w)).length }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
+// Craft photo, or a soft placeholder with the craft's initial if the photo is missing
+function CraftImage({ src, name }) {
+  const [failed, setFailed] = useState(false)
+  if (failed || !src) {
+    return (
+      <div className="flex h-36 w-full items-center justify-center bg-cream font-serif text-5xl italic text-clay">
+        {name.charAt(0)}
+      </div>
+    )
+  }
+  return <img src={src} alt={name} onError={() => setFailed(true)} className="h-36 w-full object-cover" />
 }
 
 export default function AiFinder() {
   const [searchParams] = useSearchParams()
-  const [text, setText] = useState(searchParams.get('q') || '')
-  const [status, setStatus] = useState('idle') // idle | loading | results | error
+  const initialText = searchParams.get('q') || ''
+  const [text, setText] = useState(initialText)
+  // idle | loading | results | error. Starts as "loading" when Home sent a search (?q=...)
+  const [status, setStatus] = useState(initialText.trim().length >= 10 ? 'loading' : 'idle')
   const [results, setResults] = useState([])
+  const [errorMessage, setErrorMessage] = useState('')
 
   const tooShort = text.trim().length < 10
 
-  function handleFind() {
-    setStatus('loading')
-    setTimeout(() => {
-      if (text.toLowerCase().includes('error')) {
-        setStatus('error')
-      } else {
-        setResults(fakeAiMatch(text))
+  // POST /api/ai/match: the server asks Gemini and checks the answer against our crafts list
+  function askAssistant(description) {
+    return api.post('/ai/match', { description })
+      .then((data) => {
+        setResults(data.matches)
         setStatus('results')
-      }
-    }, 1500)
+      })
+      .catch((err) => {
+        setErrorMessage(err.message)
+        setStatus('error')
+      })
   }
 
+  function handleFind() {
+    setStatus('loading')
+    askAssistant(text.trim())
+  }
+
+  // Search straight away when coming from the Home search box (/find-my-hobby?q=...)
   useEffect(() => {
-    if (text.trim().length >= 10) handleFind()
-  }, [])
+    if (initialText.trim().length < 10) return
+    let cancelled = false // ignore the answer if the user left the page
+    api.post('/ai/match', { description: initialText.trim() })
+      .then((data) => {
+        if (cancelled) return
+        setResults(data.matches)
+        setStatus('results')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setErrorMessage(err.message)
+        setStatus('error')
+      })
+    return () => { cancelled = true }
+  }, [initialText])
 
   return (
     <>
@@ -50,7 +70,7 @@ export default function AiFinder() {
       <main className="mx-auto max-w-3xl px-6 py-12 md:py-16">
         <h1 className="text-3xl font-light text-ink md:text-4xl">Tell us what you're looking for</h1>
         <p className="mt-3 text-muted">
-          Describe in your own words what you would enjoy. Our assistant suggests up to 3 hobbies.
+          Describe in your own words what you would enjoy. Our AI assistant suggests up to 3 hobbies.
         </p>
 
         <textarea
@@ -79,22 +99,37 @@ export default function AiFinder() {
         {status === 'error' && (
           <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5">
             <p className="font-medium text-red-800">We couldn't reach the assistant right now</p>
-            <p className="mt-1 text-sm text-red-700">Please try again, or browse all hobbies yourself.</p>
+            <p className="mt-1 text-sm text-red-700">{errorMessage || 'Please try again, or browse all hobbies yourself.'}</p>
             <Link to="/browse" className="mt-2 inline-block text-sm text-red-800 underline">Browse all hobbies</Link>
           </div>
         )}
 
-        {status === 'results' && (
+        {status === 'results' && results.length === 0 && (
+          <div className="mt-6 rounded-2xl bg-cream p-5">
+            <p className="font-medium text-ink">No match this time</p>
+            <p className="mt-1 text-sm text-muted">Try describing what you enjoy in a different way, or browse all hobbies.</p>
+            <Link to="/browse" className="mt-2 inline-block text-sm text-clay underline">Browse all hobbies</Link>
+          </div>
+        )}
+
+        {status === 'results' && results.length > 0 && (
           <section className="mt-10 md:mt-12">
-            <h2 className="text-2xl text-ink">3 hobbies that match you</h2>
+            <h2 className="text-2xl text-ink">
+              {results.length} {results.length === 1 ? 'hobby that matches' : 'hobbies that match'} you
+            </h2>
             <div className="mt-6 grid gap-6 md:grid-cols-3">
               {results.map((r) => (
-                <div key={r.id} className="overflow-hidden rounded-2xl border border-cream">
-                  <img src={`/images/${r.id}.png`} alt={r.name} className="h-36 w-full object-cover" />
+                <div key={r.slug} className="overflow-hidden rounded-2xl border border-cream">
+                  <CraftImage src={r.image} name={r.name} />
                   <div className="p-4">
                     <h3 className="text-lg font-medium text-ink">{r.name}</h3>
                     <p className="mt-1 text-sm text-muted">{r.reason}</p>
-                    <Link to={`/browse?craft=${r.id}`}
+                    <p className="mt-2 text-xs text-muted">
+                      {r.teacherCount === 0
+                        ? 'No teachers yet'
+                        : `${r.teacherCount} ${r.teacherCount === 1 ? 'teacher' : 'teachers'} on Anamil`}
+                    </p>
+                    <Link to={`/browse?craft=${r.slug}`}
                       className="mt-4 inline-block rounded-full border border-ink px-4 py-2 text-sm">
                       See teachers near me
                     </Link>
@@ -102,6 +137,7 @@ export default function AiFinder() {
                 </div>
               ))}
             </div>
+            <p className="mt-6 text-xs text-muted">Suggestions are generated by AI and may not be perfect.</p>
           </section>
         )}
       </main>
