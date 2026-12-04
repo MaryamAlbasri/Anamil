@@ -113,7 +113,7 @@ All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run s
 | Home | `/` |
 | AI hobby finder | `/find-my-hobby` |
 | Browse teachers | `/browse` (e.g. `/browse?craft=pottery`) |
-| Teacher profile | `/craftspeople/1` |
+| Teacher profile | `/craftspeople/<id>` (open one from Browse) |
 | How it works | `/how-it-works` |
 | About us | `/about` |
 | Sign up / Log in | `/signup`, `/login` |
@@ -167,7 +167,63 @@ Until real login is merged, protected routes accept two test headers in developm
 | GET | `/api/health` | API and database status |
 
 ### Discovery, AI and admin (Maryam)
-_To be completed: crafts, craftspeople browse and profile, AI match and profile drafting, reports, admin verifications and reports, admin dashboard. Each endpoint with an example request and response._
+
+#### Crafts
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/crafts` | Public | List active crafts |
+| GET | `/api/crafts/:slug` | Public | One craft, e.g. `/api/crafts/pottery` |
+| POST | `/api/crafts` | Admin | Add a craft (slug is made from the name) |
+| PATCH | `/api/crafts/:id` | Admin | Rename, change description, or hide/show (`isActive`) |
+| DELETE | `/api/crafts/:id` | Admin | Delete a craft that no craftsperson or lesson uses |
+
+**Example:** `POST /api/crafts`
+```json
+{ "name": "Candle Making", "description": "Hand-poured soy candles" }
+```
+Response `201 Created`:
+```json
+{ "success": true, "data": { "id": "6750...", "slug": "candle-making", "name": "Candle Making", "description": "Hand-poured soy candles", "image": "", "isActive": true } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Name missing or shorter than 2 characters | 400 | `Validation failed` (details: `name`) |
+| Not logged in / not an admin | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
+| Craft with the same name already exists | 409 | `"Pottery" is already in the crafts list` |
+| Deleting a craft that is still used | 409 | `"Pottery" is used by 1 craftsperson(s) and 3 lesson(s). Hide it instead (isActive: false).` |
+| Unknown slug or id | 404 | `Craft not found` |
+
+#### Craftspeople
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/craftspeople` | Public | Approved craftspeople. Optional filters: `craft` (slug), `city`, `maxPrice`, `limit` (1 to 50) |
+| GET | `/api/craftspeople/:id` | Public | Public profile with lessons, products and reviews |
+
+Only approved, active craftspeople are returned; a craftsperson whose verification is pending gets `404`.
+
+**Example:** `GET /api/craftspeople?craft=pottery&maxPrice=200`
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "6750...", "name": "Noura Alqahtani", "craft": "pottery", "craftName": "Pottery", "city": "Riyadh",
+      "rating": 4.8, "reviews": 32, "priceFrom": 150, "img": "/images/pottery.png", "bg": "#F6DCCB", "verified": true }
+  ]
+}
+```
+
+**Example:** `GET /api/craftspeople/:id` returns the same fields plus `bio`, `experience`, `style`, `teaching`, `photos`, `lessons` (`id, title, level, duration, price, image`), `products` (`id, name, description, price, stock, image`) and `reviewList` (`id, rating, comment, learnerName, lessonTitle, createdAt`).
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| `maxPrice` not a number, `limit` out of range, bad `craft` slug | 400 | `Validation failed` |
+| Id is not a valid id | 400 | `Invalid craftsperson id` |
+| Not found or not approved | 404 | `Craftsperson not found` |
+
+_Still to come: AI match and profile drafting, reports, admin verifications and reports, admin dashboard._
 
 ### Auth and lessons (Walaa)
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
