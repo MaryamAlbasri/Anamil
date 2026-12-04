@@ -1,15 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
-const CART_KEY = "anamil-cart";
 const CHECKOUT_KEY = "anamil-checkout";
-
-const sampleProducts = [
-  { id: 101, name: "Trimming tool set", craftsperson: "Noura Alqahtani", price: 60, quantity: 1, stock: 5 },
-  { id: 102, name: "Apron", craftsperson: "Noura Alqahtani", price: 40, quantity: 2, stock: 2 },
-];
+const DELIVERY_FEE = 25; // per craftsperson order, same as the server
 
 const addressFields = [
   { key: "city", label: "City" },
@@ -20,22 +16,30 @@ const addressFields = [
 
 const deliveryMethods = [
   { id: "pickup", label: "Pickup from craftsperson", description: "Free · Al Olaya, Riyadh" },
-  { id: "delivery", label: "Delivery", description: "25 SAR · 2–4 days" },
+  { id: "delivery", label: "Delivery", description: "25 SAR per seller · 2–4 days" },
 ];
+
+// Turns the API cart ({ items: [{ product, quantity }] }) into simple rows for this page.
+const toRows = (cart) =>
+  (cart?.items || []).map(({ product, quantity }) => ({
+    id: product.id || product._id,
+    name: product.name,
+    craftspersonId: product.craftsperson?._id || product.craftsperson,
+    craftsperson: product.craftsperson?.name || "",
+    image: product.images?.[0] || "/images/pottery.png",
+    price: product.price,
+    stock: product.stock,
+    quantity,
+  }));
 
 function Cart() {
   const navigate = useNavigate();
 
-  const [items, setItems] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CART_KEY));
-      if (!Array.isArray(saved)) return sampleProducts;
-      const oldDemo = saved.some((item) => item.id === 1 || item.id === 2);
-      return oldDemo ? sampleProducts : saved;
-    } catch {
-      return sampleProducts;
-    }
-  });
+  // Cart from the API: GET /api/cart (saved on the learner's account)
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busyId, setBusyId] = useState(null);
 
   const [deliveryMethod, setDeliveryMethod] = useState("delivery");
   const [address, setAddress] = useState({ city: "Riyadh", district: "Al Malqa", street: "Anas Bin Malik Rd", building: "4521" });
@@ -43,31 +47,51 @@ function Cart() {
   const [stockWarnings, setStockWarnings] = useState({});
   const [generalError, setGeneralError] = useState("");
 
-  const updateCart = (updated) => {
-    setItems(updated);
-    localStorage.setItem(CART_KEY, JSON.stringify(updated));
-  };
+  useEffect(() => {
+    api
+      .get("/cart")
+      .then((cart) => setItems(toRows(cart)))
+      .catch((err) => setLoadError(err.status === 401 ? "Please log in to see your cart." : err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const changeQuantity = (id, amount) => {
-    updateCart(
-      items.map((item) =>
-        item.id !== id ? item : { ...item, quantity: Math.max(1, Math.min(item.stock, item.quantity + amount)) }
-      )
-    );
+  // PATCH /api/cart/items/:productId
+  const changeQuantity = async (id, amount) => {
+    const item = items.find((i) => i.id === id);
+    const quantity = item.quantity + amount;
+    if (quantity < 1) return;
+
+    setBusyId(id);
     setGeneralError("");
+    try {
+      const cart = await api.patch(`/cart/items/${id}`, { quantity });
+      setItems(toRows(cart));
+      setStockWarnings((previous) => ({ ...previous, [id]: "" }));
+    } catch (err) {
+      if (err.status === 409) setStockWarnings((previous) => ({ ...previous, [id]: err.message }));
+      else setGeneralError(err.message);
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const removeItem = (id) => {
-    updateCart(items.filter((item) => item.id !== id));
-    setStockWarnings((previous) => {
-      const next = { ...previous };
-      delete next[id];
-      return next;
-    });
+  // DELETE /api/cart/items/:productId
+  const removeItem = async (id) => {
+    setBusyId(id);
+    setGeneralError("");
+    try {
+      const cart = await api.delete(`/cart/items/${id}`);
+      setItems(toRows(cart));
+    } catch (err) {
+      setGeneralError(err.message);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shipping = items.length > 0 && deliveryMethod === "delivery" ? 25 : 0;
+  const sellers = new Set(items.map((item) => String(item.craftspersonId))).size;
+  const shipping = deliveryMethod === "delivery" ? sellers * DELIVERY_FEE : 0;
   const total = subtotal + shipping;
 
   const updateAddress = (field, value) => {
@@ -75,28 +99,12 @@ function Cart() {
     setFieldErrors((previous) => ({ ...previous, [field]: "" }));
   };
 
+  // The order is created on the payment page (POST /api/orders/checkout).
   const handleCheckout = () => {
     setGeneralError("");
     if (items.length === 0) {
       setGeneralError("Your cart is empty.");
       return;
-    }
-
-    // Demo: stock changes before checkout (only 1 apron left)
-    const updatedItems = items.map((item) => {
-      const availableStock = item.id === 102 ? 1 : item.stock;
-      return { ...item, stock: availableStock, quantity: Math.min(item.quantity, availableStock) };
-    });
-
-    const warnings = {};
-    items.forEach((item, index) => {
-      if (item.quantity > updatedItems[index].quantity) {
-        warnings[item.id] = `Only ${updatedItems[index].stock} left in stock. Quantity changed to ${updatedItems[index].quantity}.`;
-      }
-    });
-    if (Object.keys(warnings).length > 0) {
-      setStockWarnings(warnings);
-      updateCart(updatedItems);
     }
 
     const errors = {};
@@ -106,24 +114,35 @@ function Cart() {
       });
     }
     setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
-    if (Object.keys(warnings).length > 0 || Object.keys(errors).length > 0) return;
-
-    const updatedSubtotal = updatedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const updatedShipping = deliveryMethod === "delivery" ? 25 : 0;
     const order = {
-      items: updatedItems,
+      items,
       deliveryMethod,
       address: deliveryMethod === "delivery" ? address : null,
-      subtotal: updatedSubtotal,
-      shipping: updatedShipping,
-      total: updatedSubtotal + updatedShipping,
+      subtotal,
+      shipping,
+      total,
     };
-
     sessionStorage.setItem("pendingOrder", JSON.stringify(order));
     sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(order));
     navigate("/checkout/payment");
   };
+
+  if (loading || loadError) {
+    return (
+      <>
+        <Navbar />
+        <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12 text-center">
+          <div>
+            <h1 className="font-serif text-4xl italic text-ink">{loading ? "Loading your cart..." : "Cart not available"}</h1>
+            {loadError && <p className="mt-3 text-muted">{loadError}</p>}
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   return (
     <>
@@ -152,10 +171,10 @@ function Cart() {
                     }`}
                   >
                     <div className="flex items-center gap-4">
-                      <img src="/images/pottery.png" alt="" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
+                      <img src={item.image} alt="" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
                       <div>
                         <h2 className="font-medium text-ink">{item.name}</h2>
-                        <p className="mt-1 text-sm text-muted">Sold by {item.craftsperson}</p>
+                        {item.craftsperson && <p className="mt-1 text-sm text-muted">Sold by {item.craftsperson}</p>}
                         {stockWarnings[item.id] && (
                           <p role="alert" className="mt-2 text-sm text-red-600">{stockWarnings[item.id]}</p>
                         )}
@@ -167,7 +186,7 @@ function Cart() {
                         <button
                           type="button"
                           onClick={() => changeQuantity(item.id, -1)}
-                          disabled={item.quantity <= 1}
+                          disabled={busyId === item.id || item.quantity <= 1}
                           className="px-3 py-2 text-ink disabled:opacity-30"
                         >
                           −
@@ -176,14 +195,14 @@ function Cart() {
                         <button
                           type="button"
                           onClick={() => changeQuantity(item.id, 1)}
-                          disabled={item.quantity >= item.stock}
+                          disabled={busyId === item.id || item.quantity >= item.stock}
                           className="px-3 py-2 text-ink disabled:opacity-30"
                         >
                           +
                         </button>
                       </div>
                       <span className="font-medium text-ink">{item.price} SAR</span>
-                      <button type="button" onClick={() => removeItem(item.id)} className="text-sm text-muted hover:text-red-600">
+                      <button type="button" onClick={() => removeItem(item.id)} disabled={busyId === item.id} className="text-sm text-muted hover:text-red-600 disabled:opacity-40">
                         Remove
                       </button>
                     </div>

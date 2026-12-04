@@ -1,27 +1,80 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { lessons } from "../../data/lessons";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Card from "../../components/Card";
 
+// Shown while the lesson is loading or when it cannot be loaded.
+function LessonMessage({ title, text }) {
+  return (
+    <>
+      <Navbar />
+      <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12 text-center">
+        <div>
+          <h1 className="font-serif text-4xl italic text-ink">{title}</h1>
+          {text && <p className="mt-3 text-muted">{text}</p>}
+          <Link to="/browse" className="mt-6 inline-block rounded-full bg-clay px-6 py-3 font-medium text-white">
+            Find a teacher
+          </Link>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
 function LessonDetails() {
   const { id } = useParams();
-  const lesson = lessons.find((item) => item.id === Number(id)) || lessons[0];
   const navigate = useNavigate();
+
+  // Lesson from the API: GET /api/lessons/:id
+  const [lesson, setLesson] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [note, setNote] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
 
-  // Start the calendar on the month of the first available slot
-  const [firstYear, firstMonth] = lesson.availableSlots[0].date.split("-");
-  const [calendarMonth, setCalendarMonth] = useState(
-    new Date(Number(firstYear), Number(firstMonth) - 1, 1)
-  );
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
 
-  const availableDates = [...new Set(lesson.availableSlots.map((slot) => slot.date))];
-  const slotsForSelectedDate = lesson.availableSlots.filter((slot) => slot.date === selectedDate);
+    api
+      .get(`/lessons/${id}`)
+      .then((data) => {
+        if (cancelled) return;
+        setLesson(data);
+        // Start the calendar on the month of the first available slot
+        const first = data.slots?.[0]?.date;
+        if (first) {
+          const [y, m] = first.split("-").map(Number);
+          setCalendarMonth(new Date(y, m - 1, 1));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (loading) return <LessonMessage title="Loading lesson..." />;
+  if (error || !lesson) return <LessonMessage title="Lesson not available" text={error} />;
+
+  const slots = lesson.slots || [];
+  const craftspersonName = lesson.craftsperson?.name || "";
+  const availableDates = [...new Set(slots.map((slot) => slot.date))];
+  const slotsForSelectedDate = slots.filter((slot) => slot.date === selectedDate);
+  const bringItems = (lesson.checklist || []).slice(0, 4);
 
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -33,20 +86,30 @@ function LessonDetails() {
   ];
 
   function handleContinue() {
-    const selectedSlot = lesson.availableSlots.find(
+    const selectedSlot = slots.find(
       (slot) => slot.date === selectedDate && slot.time === selectedTime
     );
 
+    // The payment and success pages read the booking and a copy of the lesson details from here.
     sessionStorage.setItem(
       "pendingBooking",
-      JSON.stringify({ lessonId: lesson.id, date: selectedDate, time: selectedTime, note, price: lesson.price })
+      JSON.stringify({
+        lessonId: lesson.id,
+        date: selectedDate,
+        time: selectedTime,
+        note,
+        price: lesson.price,
+        lesson: {
+          title: lesson.title,
+          craftspersonName,
+          location: lesson.location,
+          price: lesson.price,
+          image: lesson.image || "/images/pottery.png",
+        },
+      })
     );
 
-    // Demo: simulate a slot becoming unavailable
-    const simulateSlotTaken = sessionStorage.getItem("simulateSlotTaken") === "true";
-
-    if (!selectedSlot || selectedSlot.seatsLeft === 0 || simulateSlotTaken) {
-      sessionStorage.removeItem("simulateSlotTaken");
+    if (!selectedSlot || selectedSlot.seatsLeft === 0) {
       navigate("/slot-taken");
       return;
     }
@@ -65,16 +128,16 @@ function LessonDetails() {
             {/* Lesson information */}
             <div>
               <img
-                src="/images/pottery.png"
-                alt="Wheel throwing pottery lesson"
+                src={lesson.image || "/images/pottery.png"}
+                alt={lesson.title}
                 className="mb-5 h-64 w-full rounded-3xl object-cover"
               />
 
               <h1 className="mb-3 font-serif text-4xl italic text-ink">{lesson.title}</h1>
 
               <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium text-ink">{lesson.craftspersonName}</span>
-                <span className="text-clay">★ {lesson.rating}</span>
+                <span className="font-medium text-ink">{craftspersonName}</span>
+                <span className="text-clay">★ {lesson.rating} ({lesson.reviewCount})</span>
                 <span className="rounded-full bg-white px-3 py-1 text-ink">{lesson.level}</span>
                 <span className="rounded-full bg-white px-3 py-1 text-ink">{lesson.duration}</span>
                 <span className="rounded-full bg-white px-3 py-1 text-ink">Max {lesson.maxLearners} learners</span>
@@ -87,12 +150,18 @@ function LessonDetails() {
 
               <div className="mt-6">
                 <h2 className="mb-2 text-lg font-medium text-ink">What to bring</h2>
-                <ul className="list-inside list-disc space-y-1 text-muted">
-                  <li>Apron or old clothes</li>
-                  <li>Small towel</li>
-                  <li>Hair tie</li>
-                  <li>Clay is provided</li>
-                </ul>
+                {bringItems.length > 0 ? (
+                  <ul className="list-inside list-disc space-y-1 text-muted">
+                    {bringItems.map((item) => (
+                      <li key={item.id || item.name}>
+                        {item.name}
+                        {item.provided ? " (provided)" : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted">Nothing special. Just come ready to learn.</p>
+                )}
                 <Link
                   to={`/lessons/${lesson.id}/checklist`}
                   className="mt-3 inline-block text-sm font-medium text-clay"
@@ -174,7 +243,11 @@ function LessonDetails() {
                 <h3 className="mb-3 text-sm text-muted">Available time slots</h3>
 
                 {!selectedDate && (
-                  <p className="text-sm text-muted">Pick a highlighted date to see times.</p>
+                  <p className="text-sm text-muted">
+                    {slots.length === 0
+                      ? "No times are available for this lesson yet."
+                      : "Pick a highlighted date to see times."}
+                  </p>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
