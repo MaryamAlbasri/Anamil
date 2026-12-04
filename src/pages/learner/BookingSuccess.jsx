@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-import { getLessonById } from "../../data/lessons";
 
 function BookingSuccess() {
   const booking = JSON.parse(sessionStorage.getItem("pendingBooking") || "null");
-  const lesson = booking ? getLessonById(booking.lessonId) : null;
+  // Lesson details were saved with the booking on the lesson page
+  const lesson = booking?.lesson ? { id: booking.lessonId, ...booking.lesson } : null;
 
   // Small helper so each summary row looks the same
   const Row = ({ label, value }) => (

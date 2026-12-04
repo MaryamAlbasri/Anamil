@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-import { getLessonById } from "../../data/lessons";
+import { api } from "../../api/client";
 
 const inputClass = "mt-2 w-full rounded-2xl border border-blush p-3 outline-none focus:border-clay";
 
@@ -10,13 +10,16 @@ function LessonPayment() {
   const navigate = useNavigate();
 
   const booking = JSON.parse(sessionStorage.getItem("pendingBooking") || "null");
-  const lesson = booking ? getLessonById(booking.lessonId) : null;
+  // Lesson details were saved with the booking on the lesson page
+  const lesson = booking?.lesson ? { id: booking.lessonId, ...booking.lesson } : null;
 
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [cardName, setCardName] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [expiry, setExpiry] = useState("");
   const [cvv, setCvv] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const isCardValid =
     cardName.trim().length > 0 &&
@@ -24,17 +27,34 @@ function LessonPayment() {
     /^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry) &&
     /^\d{3,4}$/.test(cvv);
 
-  const handlePayment = () => {
+  // POST /api/bookings: books the slot and takes the (simulated) payment.
+  const handlePayment = async () => {
     if (paymentMethod === "card" && !isCardValid) return;
 
-    // Demo only: a card ending in 0000 simulates a failed payment.
-    const paymentFailed = cardNumber.replace(/\s/g, "").endsWith("0000");
-
-    if (paymentFailed) {
-      sessionStorage.setItem("paymentFailedSource", "lesson");
-      navigate("/payment-failed");
-    } else {
+    setSubmitting(true);
+    setError("");
+    try {
+      const created = await api.post("/bookings", {
+        lessonId: booking.lessonId,
+        date: booking.date,
+        time: booking.time,
+        note: booking.note,
+        paymentMethod: paymentMethod === "card" ? "Card" : "Apple Pay",
+        card: paymentMethod === "card" ? { name: cardName, number: cardNumber, expiry, cvv } : undefined,
+      });
+      sessionStorage.setItem("pendingBooking", JSON.stringify({ ...booking, bookingId: created.id }));
       navigate("/booking-success");
+    } catch (err) {
+      if (err.status === 402) {
+        sessionStorage.setItem("paymentFailedSource", "lesson");
+        navigate("/payment-failed");
+      } else if (err.status === 409) {
+        navigate("/slot-taken");
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -133,7 +153,7 @@ function LessonPayment() {
             <aside className="h-fit rounded-3xl bg-white p-6">
               <h2 className="mb-5 text-lg font-medium text-ink">Booking summary</h2>
 
-              <img src="/images/pottery.png" alt="" className="mb-4 h-32 w-full rounded-2xl object-cover" />
+              <img src={lesson.image || "/images/pottery.png"} alt="" className="mb-4 h-32 w-full rounded-2xl object-cover" />
 
               <div className="space-y-2 text-sm text-ink">
                 <p className="font-medium">{lesson.title}</p>
@@ -149,11 +169,16 @@ function LessonPayment() {
               <button
                 type="button"
                 onClick={handlePayment}
-                disabled={paymentMethod === "card" && !isCardValid}
+                disabled={submitting || (paymentMethod === "card" && !isCardValid)}
                 className="mt-6 w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
-                Pay {lesson.price} SAR
+                {submitting ? "Processing..." : `Pay ${lesson.price} SAR`}
               </button>
+              {error && (
+                <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-center text-sm text-red-700">
+                  {error}
+                </p>
+              )}
               {paymentMethod === "card" && !isCardValid && (
                 <p className="mt-2 text-center text-xs text-muted">Fill in all card details to continue.</p>
               )}
