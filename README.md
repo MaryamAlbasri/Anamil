@@ -10,14 +10,14 @@ This repository contains the **React front-end** (Phase 4) and the **Node.js + E
 ## Features
 
 - **Home**: hero slideshow, AI search, hobby categories and featured teachers
-- **AI hobby finder**: describe what you enjoy and get 3 matching hobbies (simulated AI with loading and error states)
+- **AI hobby finder**: describe what you enjoy and get up to 3 matching hobbies, chosen by Google Gemini from Anamil's crafts list
 - **Browse**: filter teachers by craft, city and price, with a no-results state
 - **Teacher profile**: lessons, shop and reviews tabs, and a "log in to book" modal
 - **Accounts**: sign up, log in and password reset forms with validation
 - **Craftsperson dashboard**: profile setup, lessons, booking requests, products and orders
 - **Learner flow**: lesson booking, starter checklist, my bookings, cart and checkout
 - **Shared bookings**: learners and craftspeople see the same booking data, so a cancellation or an accepted request shows on both sides
-- **Admin panel**: verification requests, reported content and the crafts list
+- **Admin panel**: overview statistics, verification requests, reported content and the crafts list
 - Fully **responsive** for desktop and mobile
 
 ## Tech stack
@@ -89,7 +89,8 @@ npm run preview
 | `JWT_SECRET` | a long random string | Signs login tokens. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `PORT` | `4000` | API port (Render sets its own) |
 | `CLIENT_URL` | `http://localhost:5173` | Front-end address allowed by CORS |
-| `AI_API_KEY` | _(empty for now)_ | Key for the AI features |
+| `AI_API_KEY` | from [Google AI Studio](https://aistudio.google.com) | Gemini API key for the AI features (without it, AI endpoints answer 503) |
+| `AI_MODEL` | `gemini-3.5-flash-lite` _(optional)_ | Gemini model to try first; leave empty for the default (backups are tried automatically) |
 
 `.env` is listed in `.gitignore` and must never be committed or pasted into AI tools.
 
@@ -113,7 +114,7 @@ All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run s
 | Home | `/` |
 | AI hobby finder | `/find-my-hobby` |
 | Browse teachers | `/browse` (e.g. `/browse?craft=pottery`) |
-| Teacher profile | `/craftspeople/1` |
+| Teacher profile | `/craftspeople/<id>` (open one from Browse) |
 | How it works | `/how-it-works` |
 | About us | `/about` |
 | Sign up / Log in | `/signup`, `/login` |
@@ -123,12 +124,12 @@ All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run s
 | My bookings | `/my-bookings` (details: `/my-bookings/4821`) |
 | Cart, checkout, confirmation | `/cart`, `/checkout/payment`, `/order-confirmation` |
 | Craftsperson dashboard | `/dashboard/profile`, `/dashboard/lessons`, `/dashboard/bookings`, `/dashboard/products`, `/dashboard/orders` |
-| Admin panel | `/admin/verification`, `/admin/reports`, `/admin/crafts` |
+| Admin panel | `/admin` (overview), `/admin/verification`, `/admin/reports`, `/admin/crafts` |
 
 **Try these:**
 - On a lesson page, pick a December date and time, then continue to payment to finish a booking.
 - On Home, type *"something calm and quiet for my weekends"* in the search and press **Find**.
-- In the AI finder, include the word **error** in your description to see the error state.
+- **AI finder error state:** stop the API server (or remove `AI_API_KEY`) and search; the page shows a friendly error.
 - On a teacher profile, click **Book** to see the login-required modal.
 - In Browse, pick filters with no match (e.g. Photography + Riyadh) to see the empty state.
 - **Payment failed:** use any card number ending in `0000`.
@@ -167,7 +168,202 @@ Until real login is merged, protected routes accept two test headers in developm
 | GET | `/api/health` | API and database status |
 
 ### Discovery, AI and admin (Maryam)
-_To be completed: crafts, craftspeople browse and profile, AI match and profile drafting, reports, admin verifications and reports, admin dashboard. Each endpoint with an example request and response._
+
+#### Crafts
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/crafts` | Public | List active crafts |
+| GET | `/api/crafts/:slug` | Public | One craft, e.g. `/api/crafts/pottery` |
+| POST | `/api/crafts` | Admin | Add a craft (slug is made from the name) |
+| PATCH | `/api/crafts/:id` | Admin | Rename, change description, or hide/show (`isActive`) |
+| DELETE | `/api/crafts/:id` | Admin | Delete a craft that no craftsperson or lesson uses |
+
+**Example:** `POST /api/crafts`
+```json
+{ "name": "Candle Making", "description": "Hand-poured soy candles" }
+```
+Response `201 Created`:
+```json
+{ "success": true, "data": { "id": "6750...", "slug": "candle-making", "name": "Candle Making", "description": "Hand-poured soy candles", "image": "", "isActive": true } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Name missing or shorter than 2 characters | 400 | `Validation failed` (details: `name`) |
+| Not logged in / not an admin | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
+| Craft with the same name already exists | 409 | `"Pottery" is already in the crafts list` |
+| Deleting a craft that is still used | 409 | `"Pottery" is used by 1 craftsperson(s) and 3 lesson(s). Hide it instead (isActive: false).` |
+| Unknown slug or id | 404 | `Craft not found` |
+
+#### Craftspeople
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/craftspeople` | Public | Approved craftspeople. Optional filters: `craft` (slug), `city`, `maxPrice`, `limit` (1 to 50) |
+| GET | `/api/craftspeople/:id` | Public | Public profile with lessons, products and reviews |
+
+Only approved, active craftspeople are returned; a craftsperson whose verification is pending gets `404`.
+
+**Example:** `GET /api/craftspeople?craft=pottery&maxPrice=200`
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "6750...", "name": "Noura Alqahtani", "craft": "pottery", "craftName": "Pottery", "city": "Riyadh",
+      "rating": 4.8, "reviews": 32, "priceFrom": 150, "img": "/images/pottery.png", "bg": "#F6DCCB", "verified": true }
+  ]
+}
+```
+
+**Example:** `GET /api/craftspeople/:id` returns the same fields plus `bio`, `experience`, `style`, `teaching`, `photos`, `lessons` (`id, title, level, duration, price, image`), `products` (`id, name, description, price, stock, image`) and `reviewList` (`id, rating, comment, learnerName, lessonTitle, createdAt`).
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| `maxPrice` not a number, `limit` out of range, bad `craft` slug | 400 | `Validation failed` |
+| Id is not a valid id | 400 | `Invalid craftsperson id` |
+| Not found or not approved | 404 | `Craftsperson not found` |
+
+#### AI hobby finder
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/ai/match` | Public | Up to 3 crafts that fit a plain-language description, chosen by Google Gemini |
+
+How it works: the server sends the description and Anamil's list of active crafts that at least one approved teacher teaches (so every suggestion leads to real teachers) to Gemini and asks for JSON in a fixed shape, where the craft can only be one of our slugs. The answer is then checked again on the server (unknown crafts and duplicates removed, at most 3), and each match gets the number of approved teachers for that craft. The API key stays on the server and is never sent to the browser. Free Gemini models are sometimes overloaded, so if a model is busy, times out or gives an unusable answer, the server tries the next one: `AI_MODEL` (default `gemini-3.5-flash-lite`, which usually answers in 1 to 2 seconds), then `gemini-flash-lite-latest`, then `gemini-flash-latest`. To check the key and the models, run `node scripts/check-ai.js` in `server/`.
+
+**Example:** `POST /api/ai/match`
+```json
+{ "description": "something calm I can do with my hands on weekends" }
+```
+Response `200 OK`:
+```json
+{
+  "success": true,
+  "data": {
+    "matches": [
+      { "slug": "pottery", "name": "Pottery", "image": "/images/pottery.png",
+        "reason": "Shaping clay is slow and calming, perfect for relaxed weekends.", "teacherCount": 1 },
+      { "slug": "calligraphy", "name": "Calligraphy", "image": "/images/calligraphy.png",
+        "reason": "Quiet, focused and only needs pens, ink and paper.", "teacherCount": 1 }
+    ]
+  }
+}
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Description missing, or not 10 to 500 characters | 400 | `Validation failed` |
+| Gemini rejects the request, or no model gives a usable answer | 502 | `The AI assistant is not available right now. Please try again.` |
+| Every model takes more than 12 seconds | 502 | `The AI assistant took too long to answer. Please try again.` |
+| Every model is overloaded or over the free quota (503 / 429) | 503 | `The AI assistant is busy right now. Please try again in a minute.` |
+| `AI_API_KEY` not set | 503 | `The AI assistant is not set up yet. Please try again later.` |
+
+#### AI bio drafting
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/ai/profile-draft` | Craftsperson | Drafts a short first-person bio from the craftsperson's notes (used by **✦ Draft my bio with AI** on Profile Setup) |
+
+The prompt tells Gemini to use only the facts given (no invented awards or numbers) and to answer in the language of the notes. The craftsperson can edit the draft before saving.
+
+**Example:** `POST /api/ai/profile-draft`
+```json
+{ "craft": "Pottery", "city": "Riyadh", "experience": "8 years at my own studio",
+  "style": "earthy glazes and simple shapes", "teaching": "beginner wheel classes" }
+```
+Response `200 OK`:
+```json
+{ "success": true, "data": { "bio": "I'm a potter based in Riyadh with eight years of experience in my own studio..." } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| A note missing or not 2 to 300 characters | 400 | `Validation failed` |
+| Not logged in / not a craftsperson | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
+| Gemini answers with an empty bio | 502 | `The AI assistant could not draft a bio. Please try again.` |
+| Gemini busy, slow or not set up | 503 / 502 | same messages as the hobby finder |
+
+#### Reports
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/reports` | Logged in | Report a profile, lesson, product or review (the **Report** links on a teacher's profile) |
+
+**Example:** `POST /api/reports`
+```json
+{ "targetType": "Product", "targetId": "6750...", "reason": "Price looks misleading" }
+```
+Response `201 Created` with the saved report (`status: "open"`). The server finds the owner of the reported item (`targetUser`) itself.
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Wrong `targetType`, bad id, reason not 5 to 500 characters | 400 | `Validation failed` |
+| Reporting your own content | 400 | `You cannot report your own content` |
+| Not logged in | 401 | `Not logged in` |
+| Item does not exist | 404 | `Product not found` (or Lesson, Review, Profile) |
+| Same user already has an open report on it | 409 | `You already reported this. An admin will review it soon.` |
+
+#### Admin
+
+All admin endpoints need an admin login (`401` if not logged in, `403` for other roles).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/admin/verifications` | Craftspeople waiting for approval |
+| PATCH | `/api/admin/verifications/:userId` | `{ "status": "approved" }` or `{ "status": "rejected", "reason": "..." }` |
+| GET | `/api/admin/reports?status=open` | Reports with the reported item, its owner and the reporter (`open`, `resolved` or `dismissed`) |
+| PATCH | `/api/admin/reports/:id` | `{ "status": "dismissed" }` or `{ "status": "resolved", "suspendUser": true, "adminNote": "..." }` |
+| PATCH | `/api/admin/users/:id/status` | `{ "status": "suspended" }` or `{ "status": "active" }` |
+| GET | `/api/admin/crafts` | All crafts, including hidden ones, with how many teachers and lessons use each |
+
+Approved craftspeople appear on Browse and in the AI finder; suspended users disappear from both.
+
+**Example:** `PATCH /api/admin/reports/:id`
+```json
+{ "status": "resolved", "suspendUser": true, "adminNote": "Repeated misleading prices" }
+```
+Response `200 OK`:
+```json
+{ "success": true, "data": { "id": "6751...", "status": "resolved", "userSuspended": true } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Rejecting without a reason (5 to 500 characters) | 400 | `A reason is required when rejecting` |
+| Suspending while dismissing a report | 400 | `A report must be resolved to suspend the user` |
+| Changing your own account status | 400 | `You cannot change your own account status` |
+| Suspending an admin | 403 | `Admin accounts cannot be suspended` |
+| Profile not waiting for verification | 409 | `This profile is not waiting for verification (status: approved)` |
+| Report already handled | 409 | `This report is already dismissed` |
+
+#### Admin dashboard
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/dashboard/admin` | Admin | Numbers for the admin **Overview** page (`/admin`) |
+
+All numbers are counted from the existing collections; nothing extra is stored.
+
+**Example response** `200 OK`:
+```json
+{
+  "success": true,
+  "data": {
+    "users": { "learners": 2, "craftspeople": 6, "admins": 1, "suspended": 0 },
+    "pendingVerifications": 1,
+    "openReports": 3,
+    "crafts": { "active": 13, "hidden": 0 },
+    "thisMonth": { "month": "2026-12", "bookings": 4, "orders": 3, "sales": 1155 },
+    "latestReports": [ { "id": "6751...", "targetType": "Product", "userName": "Khalid Alghamdi", "reason": "Price looks misleading" } ]
+  }
+}
+```
+`sales` is paid lessons plus paid orders this month, in SAR (cancelled and declined ones are not counted).
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Not logged in / not an admin | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
 
 ### Auth and lessons (Walaa)
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
@@ -273,7 +469,23 @@ Delivery costs 25 SAR per order, pickup is free. Errors: `400` empty cart, missi
 | GET | `/api/dashboard/learner` | Upcoming bookings, completed count, orders in progress, total spent and reviews to write |
 
 ### Postman
+<<<<<<< HEAD
 Bookings and shop collection: [`server/postman/Anamil-Bookings-Shop.postman_collection.json`](server/postman/Anamil-Bookings-Shop.postman_collection.json). Import it in Postman, create an environment with `baseUrl` (`http://localhost:4000/api`), `learnerId`, `craftspersonId` and `productId` from the seed data, then run the requests. Each folder has the success case and the error cases (400, 401, 403, 404, 409, 402).
+=======
+
+Collections are in `server/postman/`. Import them in Postman (**Import → File**) and run them with the **Collection Runner**, in order.
+
+| Collection | Owner | Requests | Covers |
+|------------|-------|----------|--------|
+| `Anamil-Maryam.postman_collection.json` | Maryam | 50 (150 checks) | Health, crafts, craftspeople, AI, reports, admin, admin dashboard, including error cases (400, 401, 403, 404, 409) |
+
+**Before running Maryam's collection**
+1. In `server/`, run `npm run seed` (fresh demo data, so Huda is pending again) and `npm run dev`.
+2. In the collection's **Variables** tab, set `adminId` and `learnerId` to the `_id` of `admin@anamil.test` and `sara@anamil.test` (MongoDB Atlas → `anamil` → `users`).
+3. Keep `baseUrl` as `http://localhost:4000`. The `x-user-id` / `x-user-role` login stub only works in development, so protected requests fail on the live API until real login is merged.
+
+The AI requests accept `503` as well as `200`, because Google's free Gemini models are sometimes busy.
+>>>>>>> d8fda17959b10812a7edec4079e4ff4a6ed4b4ab
 
 ## Deployment (Phase 6)
 

@@ -7,6 +7,7 @@ import CraftspersonProfile from './pages/discovery/CraftspersonProfile'
 import AiFinder from './pages/discovery/AiFinder'
 import About from './pages/discovery/About'
 import NotFound from './pages/discovery/NotFound'
+import AdminOverview from './pages/admin/AdminOverview'
 import AdminVerification from './pages/admin/AdminVerification'
 import AdminReports from './pages/admin/AdminReports'
 import AdminCrafts from './pages/admin/AdminCrafts'
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/craftspeople/:id" element={<CraftspersonProfile />} />
       <Route path="/find-my-hobby" element={<AiFinder />} />
       <Route path="/about" element={<About />} />
+      <Route path="/admin" element={<AdminOverview />} />
       <Route path="/admin/verification" element={<AdminVerification />} />
       <Route path="/admin/reports" element={<AdminReports />} />
       <Route path="/admin/crafts" element={<AdminCrafts />} />

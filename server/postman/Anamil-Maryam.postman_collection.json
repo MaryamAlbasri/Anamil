@@ -1,0 +1,2302 @@
+{
+  "info": {
+    "_postman_id": "ebfb7db4-a5ae-49ab-898b-e990da3d29e3",
+    "name": "Anamil API \u2013 Maryam (discovery, AI, reports, admin)",
+    "description": "Postman tests for Maryam's Phase 5 endpoints.\n\nBefore running:\n1. Run `npm run seed` in server/ (resets demo data, so Huda is pending again).\n2. Set the collection variables adminId and learnerId to the _id of admin@anamil.test and sara@anamil.test (MongoDB Atlas, anamil > users).\n3. Run against http://localhost:4000 (the x-user-id / x-user-role login stub only works in development).\n\nRun the whole collection in order with the Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Database connected\", () => pm.expect(pm.response.json().database).to.eql(\"connected\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown route (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Route not found\", () => pm.expect(pm.response.json().message).to.include(\"Route not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nope",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nope"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Crafts (public)",
+      "item": [
+        {
+          "name": "List crafts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"Returns a non-empty list\", () => pm.expect(items).to.be.an(\"array\").that.is.not.empty);",
+                  "pm.test(\"Each craft has id, slug and name\", () => items.forEach((c) => pm.expect(c).to.include.keys(\"id\", \"slug\", \"name\")));",
+                  "pm.collectionVariables.set(\"craftSlug\", items[0].slug);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get craft by slug",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Same slug\", () => pm.expect(pm.response.json().data.slug).to.eql(pm.collectionVariables.get(\"craftSlug\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/{{craftSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "{{craftSlug}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown craft (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Craft not found\", () => pm.expect(pm.response.json().message).to.include(\"Craft not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/does-not-exist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "does-not-exist"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid slug (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/Bad%20Slug!",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "Bad%20Slug!"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Craftspeople",
+      "item": [
+        {
+          "name": "List craftspeople",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"Returns a list\", () => pm.expect(items).to.be.an(\"array\").that.is.not.empty);",
+                  "pm.test(\"Cards have the fields the pages use\", () => items.forEach((p) => pm.expect(p).to.include.keys(\"id\", \"name\", \"craft\", \"craftName\", \"city\", \"rating\", \"reviews\", \"priceFrom\", \"img\", \"verified\")));",
+                  "pm.test(\"Only verified craftspeople\", () => items.forEach((p) => pm.expect(p.verified).to.eql(true)));",
+                  "pm.collectionVariables.set(\"craftspersonId\", items[0].id);",
+                  "pm.collectionVariables.set(\"craftspersonCraft\", items[0].craft);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter by craft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"All match the craft\", () => pm.response.json().data.forEach((p) => pm.expect(p.craft).to.eql(pm.collectionVariables.get(\"craftspersonCraft\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople?craft={{craftspersonCraft}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople"
+              ],
+              "query": [
+                {
+                  "key": "craft",
+                  "value": "{{craftspersonCraft}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter by max price",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"All are 150 SAR or less\", () => pm.response.json().data.forEach((p) => pm.expect(p.priceFrom).to.be.at.most(150)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople?maxPrice=150",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople"
+              ],
+              "query": [
+                {
+                  "key": "maxPrice",
+                  "value": "150"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Limit to 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"At most 2\", () => pm.expect(pm.response.json().data.length).to.be.at.most(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople?limit=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bad maxPrice (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople?maxPrice=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople"
+              ],
+              "query": [
+                {
+                  "key": "maxPrice",
+                  "value": "abc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Craftsperson profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const p = pm.response.json().data;",
+                  "pm.test(\"Has lessons, products and reviews\", () => pm.expect(p).to.include.keys(\"lessons\", \"products\", \"reviewList\", \"bio\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople/{{craftspersonId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople",
+                "{{craftspersonId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown profile (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Craftsperson not found\", () => pm.expect(pm.response.json().message).to.include(\"Craftsperson not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople",
+                "000000000000000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid profile id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople/xyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople",
+                "xyz"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Crafts (admin)",
+      "item": [
+        {
+          "name": "Admin: crafts list with usage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"Each craft has usage counts\", () => items.forEach((c) => pm.expect(c).to.include.keys(\"isActive\", \"teacherCount\", \"lessonCount\")));",
+                  "const used = items.find((c) => c.teacherCount > 0 || c.lessonCount > 0);",
+                  "if (used) pm.collectionVariables.set(\"usedCraftId\", used.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "crafts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add craft as admin (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const c = pm.response.json().data;",
+                  "pm.test(\"Slug made from the name\", () => pm.expect(c.slug).to.eql(\"postman-test-craft\"));",
+                  "pm.collectionVariables.set(\"newCraftId\", c.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Craft\",\n  \"description\": \"Created by the Postman tests\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add duplicate craft (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: already in the crafts list\", () => pm.expect(pm.response.json().message).to.include(\"already in the crafts list\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"postman test craft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add craft with empty name (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add craft as learner (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: permission\", () => pm.expect(pm.response.json().message).to.include(\"permission\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Not Allowed Craft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add craft without login (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Not logged in\", () => pm.expect(pm.response.json().message).to.include(\"Not logged in\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Not Allowed Craft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hide craft (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Now hidden\", () => pm.expect(pm.response.json().data.isActive).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/{{newCraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "{{newCraftId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hide with bad value (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/{{newCraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "{{newCraftId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": \"maybe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete unused craft (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/{{newCraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "{{newCraftId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete craft that is in use (409)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Uses the craft of the first craftsperson (set by \"List craftspeople\" or \"Admin crafts list\")"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Hide it instead\", () => pm.expect(pm.response.json().message).to.include(\"Hide it instead\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/{{usedCraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "{{usedCraftId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete with invalid id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crafts/123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crafts",
+                "123"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. AI",
+      "item": [
+        {
+          "name": "AI hobby match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 (or 503 if Gemini is busy)\", () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "if (pm.response.code === 200) {",
+                  "  const m = pm.response.json().data.matches;",
+                  "  pm.test(\"At most 3 matches\", () => pm.expect(m.length).to.be.at.most(3));",
+                  "  pm.test(\"Each match has slug, name, reason, teacherCount\", () => m.forEach((x) => pm.expect(x).to.include.keys(\"slug\", \"name\", \"reason\", \"teacherCount\")));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/match",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "match"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"something calm I can do with my hands on weekends\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Calls Google Gemini. Free models are sometimes busy, so 503 is accepted."
+          }
+        },
+        {
+          "name": "AI match: description too short (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/match",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "match"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"calm\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "AI bio draft as craftsperson",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 (or 503 if Gemini is busy)\", () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "if (pm.response.code === 200) pm.test(\"Returns a bio\", () => pm.expect(pm.response.json().data.bio).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{craftspersonId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "craftsperson"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/profile-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "profile-draft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"craft\": \"Pottery\",\n  \"city\": \"Riyadh\",\n  \"experience\": \"8 years teaching at my own studio\",\n  \"style\": \"earthy glazes and simple shapes\",\n  \"teaching\": \"beginner wheel-throwing classes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "AI bio draft as learner (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: permission\", () => pm.expect(pm.response.json().message).to.include(\"permission\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/profile-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "profile-draft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"craft\": \"Pottery\",\n  \"experience\": \"8 years\",\n  \"style\": \"earthy\",\n  \"teaching\": \"beginners\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "AI bio draft missing notes (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{craftspersonId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "craftsperson"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/profile-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "profile-draft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"craft\": \"Pottery\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Reports",
+      "item": [
+        {
+          "name": "Report a profile as learner (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.collectionVariables.set(\"reportId\", pm.response.json().data.id);",
+                  "pm.test(\"Report is open\", () => pm.expect(pm.response.json().data.status).to.eql(\"open\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Profile\",\n  \"targetId\": \"{{craftspersonId}}\",\n  \"reason\": \"Postman test report, please dismiss\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report the same thing again (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: already reported\", () => pm.expect(pm.response.json().message).to.include(\"already reported\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Profile\",\n  \"targetId\": \"{{craftspersonId}}\",\n  \"reason\": \"Postman test report, please dismiss\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report your own profile (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: your own content\", () => pm.expect(pm.response.json().message).to.include(\"your own content\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{craftspersonId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "craftsperson"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Profile\",\n  \"targetId\": \"{{craftspersonId}}\",\n  \"reason\": \"Reporting myself\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report unknown item (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: not found\", () => pm.expect(pm.response.json().message).to.include(\"not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Product\",\n  \"targetId\": \"000000000000000000000000\",\n  \"reason\": \"Does not exist\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report with bad type (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Car\",\n  \"targetId\": \"{{craftspersonId}}\",\n  \"reason\": \"Wrong type\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report without login (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Not logged in\", () => pm.expect(pm.response.json().message).to.include(\"Not logged in\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"Profile\",\n  \"targetId\": \"{{craftspersonId}}\",\n  \"reason\": \"No login\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Admin",
+      "item": [
+        {
+          "name": "Admin: open reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"Our Postman report is listed\", () => pm.expect(items.map((r) => r.id)).to.include(pm.collectionVariables.get(\"reportId\")));",
+                  "pm.test(\"Reports describe the target and its owner\", () => items.forEach((r) => pm.expect(r).to.include.keys(\"targetType\", \"target\", \"user\", \"reason\", \"reporterName\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports?status=open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "open"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin: reports with bad status (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Validation failed\", () => pm.expect(pm.response.json().message).to.include(\"Validation failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports?status=weird",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "weird"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin: dismiss the Postman report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Dismissed\", () => pm.expect(pm.response.json().data.status).to.eql(\"dismissed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"dismissed\",\n  \"adminNote\": \"Postman test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin: dismiss it again (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: already dismissed\", () => pm.expect(pm.response.json().message).to.include(\"already dismissed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"dismissed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin: suspend while dismissing (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 or 409 (report already closed)\", () => pm.expect(pm.response.code).to.be.oneOf([400, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"dismissed\",\n  \"suspendUser\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin: verifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const items = pm.response.json().data;",
+                  "pm.test(\"Returns a list\", () => pm.expect(items).to.be.an(\"array\"));",
+                  "if (items.length) pm.collectionVariables.set(\"pendingId\", items[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/verifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "verifications"
+              ]
+            },
+            "description": "After npm run seed, Huda Alzahrani is pending. Her id is saved for the next requests."
+          }
+        },
+        {
+          "name": "Admin: reject without reason (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));",
+                  "pm.test(\"Details say a reason is required\", () => pm.expect(pm.response.json().details.map((d) => d.message).join(\" \")).to.include(\"reason is required\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/verifications/{{pendingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "verifications",
+                "{{pendingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin: verifications as learner (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: permission\", () => pm.expect(pm.response.json().message).to.include(\"permission\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/verifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "verifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin: suspend a craftsperson",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Suspended\", () => pm.expect(pm.response.json().data.status).to.eql(\"suspended\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{craftspersonId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{craftspersonId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"suspended\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Suspended craftsperson is hidden (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: Craftsperson not found\", () => pm.expect(pm.response.json().message).to.include(\"Craftsperson not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/craftspeople/{{craftspersonId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "craftspeople",
+                "{{craftspersonId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin: restore the craftsperson",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Active again\", () => pm.expect(pm.response.json().data.status).to.eql(\"active\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{craftspersonId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{craftspersonId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin: change own status (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: your own account\", () => pm.expect(pm.response.json().message).to.include(\"your own account\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{adminId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{adminId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"suspended\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin dashboard stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"Has all sections\", () => pm.expect(d).to.include.keys(\"users\", \"pendingVerifications\", \"openReports\", \"crafts\", \"thisMonth\", \"latestReports\"));",
+                  "pm.test(\"Sales is a number\", () => pm.expect(d.thisMonth.sales).to.be.a(\"number\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{adminId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "admin"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin dashboard as learner (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
+                  "pm.test(\"Error message mentions: permission\", () => pm.expect(pm.response.json().message).to.include(\"permission\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{learnerId}}"
+              },
+              {
+                "key": "x-user-role",
+                "value": "learner"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "admin"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "adminId",
+      "value": "PASTE_ADMIN_ID"
+    },
+    {
+      "key": "learnerId",
+      "value": "PASTE_SARA_ID"
+    },
+    {
+      "key": "craftSlug",
+      "value": ""
+    },
+    {
+      "key": "newCraftId",
+      "value": ""
+    },
+    {
+      "key": "usedCraftId",
+      "value": ""
+    },
+    {
+      "key": "craftspersonId",
+      "value": ""
+    },
+    {
+      "key": "craftspersonCraft",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    },
+    {
+      "key": "pendingId",
+      "value": ""
+    }
+  ]
+}
