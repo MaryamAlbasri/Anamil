@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
 function WhatToBuy() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState("");
   const storageKey = `anamil-starter-checklist-${id}`;
 
   // Lesson and its checklist from the API: GET /api/lessons/:id
@@ -53,9 +56,31 @@ function WhatToBuy() {
   const progress = starterItems.length ? (readyCount / starterItems.length) * 100 : 0;
 
   // Items the learner still needs to buy (not checked and not provided)
-  const missingTotal = starterItems
-    .filter((item) => !checkedItems.includes(item.id) && !item.provided)
-    .reduce((sum, item) => sum + item.price, 0);
+  const missingItems = starterItems.filter((item) => !checkedItems.includes(item.id) && !item.provided);
+  // Only items linked to an in-stock shop product can go in the cart
+  const canBuy = (item) => item.product && item.product.stock > 0;
+  const buyableItems = missingItems.filter(canBuy);
+  const missingTotal = buyableItems.reduce((sum, item) => sum + item.product.price, 0);
+
+  // POST /api/cart/items for each missing item sold on Anamil, then open the cart
+  const addMissingToCart = async () => {
+    setAdding(true);
+    setAddError("");
+    const failed = [];
+    for (const item of buyableItems) {
+      try {
+        await api.post("/cart/items", { productId: item.product.id, quantity: 1 });
+      } catch (err) {
+        failed.push(`${item.name}: ${err.message}`);
+      }
+    }
+    setAdding(false);
+    if (failed.length > 0 && failed.length === buyableItems.length) {
+      setAddError(failed.join(" · "));
+      return;
+    }
+    navigate("/cart");
+  };
 
   const booking = (() => {
     try {
@@ -150,11 +175,13 @@ function WhatToBuy() {
                       <span className="rounded-full bg-blush px-3 py-1 text-xs text-clay">Provided</span>
                     ) : (
                       <>
-                        <span className="text-sm text-ink">~{item.price} SAR</span>
-                        {item.product && (
-                          <span className="text-xs text-clay" title="Shop link coming soon">
-                            View in shop
-                          </span>
+                        <span className="text-sm text-ink">~{item.product?.price ?? item.price} SAR</span>
+                        {!item.product ? (
+                          <span className="text-xs text-muted">Not sold on Anamil</span>
+                        ) : item.product.stock > 0 ? (
+                          <span className="text-xs text-clay">In the shop</span>
+                        ) : (
+                          <span className="text-xs text-red-600">Out of stock</span>
                         )}
                       </>
                     )}
@@ -168,14 +195,24 @@ function WhatToBuy() {
             Tick the items you already have. Prices are approximate and set by the craftsperson.
           </p>
 
+          {addError && (
+            <p role="alert" className="mt-4 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{addError}</p>
+          )}
+
           {/* Actions */}
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              to="/cart"
-              className="flex-1 rounded-full bg-clay px-5 py-3 text-center font-medium text-white hover:opacity-90"
+            <button
+              type="button"
+              onClick={addMissingToCart}
+              disabled={adding || buyableItems.length === 0}
+              className="flex-1 rounded-full bg-clay px-5 py-3 text-center font-medium text-white hover:opacity-90 disabled:opacity-40"
             >
-              Add missing items to cart · {missingTotal} SAR
-            </Link>
+              {adding
+                ? "Adding to cart..."
+                : buyableItems.length === 0
+                ? "Nothing to add from the shop"
+                : `Add ${buyableItems.length} missing item${buyableItems.length > 1 ? "s" : ""} to cart · ${missingTotal} SAR`}
+            </button>
             <Link
               to={`/lessons/${id}`}
               className="flex-1 rounded-full border border-ink px-5 py-3 text-center font-medium text-ink hover:bg-white"

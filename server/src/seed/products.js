@@ -1,8 +1,8 @@
 // Owner: Hawra. Demo shop products
-import { Product } from "../models/index.js";
+import { Product, Lesson } from "../models/index.js";
 
 // Returns { vase, bowl, tools, apron, yarn, pens, board }
-export async function seedProducts({ create, users, crafts }) {
+export async function seedProducts({ create, users, crafts, lessons }) {
   const products = [
     { key: "vase", craftsperson: users.noura._id, craft: crafts.pottery._id, name: "Handmade Pottery Vase", description: "Wheel-thrown vase with a speckled glaze.", price: 150, stock: 4, images: ["/images/pottery.png"] },
     { key: "bowl", craftsperson: users.noura._id, craft: crafts.pottery._id, name: "Handmade Ceramic Bowl", description: "Everyday bowl, food safe.", price: 90, stock: 10 },
@@ -14,5 +14,22 @@ export async function seedProducts({ create, users, crafts }) {
   ];
 
   const docs = await create(Product, products.map(({ key, ...rest }) => rest));
-  return Object.fromEntries(products.map((p, i) => [p.key, docs[i]]));
+  const byKey = Object.fromEntries(products.map((p, i) => [p.key, docs[i]]));
+
+  // Link the wheel lesson's "what to buy" items to shop products, so the
+  // checklist can add them to the cart. (Lessons are seeded before products.)
+  if (lessons?.wheel && byKey.apron?._id) {
+    await Lesson.updateOne(
+      { _id: lessons.wheel._id },
+      {
+        $set: {
+          "checklist.$[apron].product": byKey.apron._id,
+          "checklist.$[tools].product": byKey.tools._id,
+        },
+      },
+      { arrayFilters: [{ "apron.name": "Apron" }, { "tools.name": "Trimming tool set" }] }
+    );
+  }
+
+  return byKey;
 }
