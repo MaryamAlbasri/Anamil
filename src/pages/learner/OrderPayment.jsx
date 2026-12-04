@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-
-const CART_KEY = "anamil-cart";
-const ORDERS_KEY = "anamil-orders";
+import { api } from "../../api/client";
+import { combineOrders } from "./orderUtils";
 
 // One style for every input on this page
 const inputClass = "mt-2 w-full rounded-2xl border border-blush p-3 outline-none focus:border-clay";
@@ -27,8 +26,9 @@ function OrderPayment() {
   const [cvv, setCvv] = useState("");
   const [saveCard, setSaveCard] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handlePayment = () => {
+  const handlePayment = async () => {
     setError("");
 
     if (!order || !order.items?.length) {
@@ -66,34 +66,31 @@ function OrderPayment() {
         setError("CVV must contain 3 or 4 digits.");
         return;
       }
-
-      // Demo only: a card number ending in 0000 simulates a decline.
-      if (digits.endsWith("0000")) {
-        sessionStorage.setItem("paymentFailedSource", "order");
-        navigate("/payment-failed");
-        return;
-      }
     }
 
-    const completedOrder = {
-      ...order,
-      id: `AN-${Date.now()}`,
-      status: "New",
-      paymentStatus: "Demo paid",
-      paymentMethod: paymentMethod === "card" ? "Card" : "Apple Pay",
-      createdAt: new Date().toISOString(),
-    };
-
+    // POST /api/orders/checkout: one order per craftsperson, payment simulated by the server.
+    // (A card ending in 0000 is declined by the server with 402.)
+    setSubmitting(true);
     try {
-      const stored = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      const previousOrders = Array.isArray(stored) ? stored : [];
-      localStorage.setItem(ORDERS_KEY, JSON.stringify([...previousOrders, completedOrder]));
-      sessionStorage.setItem("completedOrder", JSON.stringify(completedOrder));
-      localStorage.setItem(CART_KEY, "[]");
+      const orders = await api.post("/orders/checkout", {
+        method: order.deliveryMethod,
+        address: order.address || undefined,
+        paymentMethod: paymentMethod === "card" ? "Card" : "Apple Pay",
+        card: paymentMethod === "card" ? { name: cardName, number: cardNumber, expiry, cvv } : undefined,
+      });
       // saveCard is UI-only. No card details are saved.
+      sessionStorage.setItem("completedOrder", JSON.stringify(combineOrders(orders)));
+      sessionStorage.removeItem("pendingOrder");
       navigate("/order-confirmation");
-    } catch {
-      setError("Unable to save your demo order. Try again.");
+    } catch (err) {
+      if (err.status === 402) {
+        sessionStorage.setItem("paymentFailedSource", "order");
+        navigate("/payment-failed");
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -228,9 +225,10 @@ function OrderPayment() {
               <button
                 type="button"
                 onClick={handlePayment}
-                className="mt-6 w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90"
+                disabled={submitting}
+                className="mt-6 w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
-                Pay {order.total} SAR
+                {submitting ? "Processing..." : `Pay ${order.total} SAR`}
               </button>
               <p className="mt-3 text-center text-xs text-muted">No real money will be charged.</p>
 

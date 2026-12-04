@@ -20,7 +20,11 @@ router.use(protect, requireRole("learner"));
 
 // Loads the learner with her cart and the product details.
 async function loadCart(userId) {
-  const user = await User.findById(userId).populate("cart.product", "name price stock images craftsperson isActive");
+  const user = await User.findById(userId).populate({
+    path: "cart.product",
+    select: "name price stock images craftsperson isActive",
+    populate: { path: "craftsperson", select: "name" },
+  });
   if (!user) throw createError(404, "User not found");
   return user;
 }
