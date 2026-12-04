@@ -67,6 +67,12 @@ async function request(method, path, body) {
     throw new ApiError(data?.message || `Request failed (${response.status})`, response.status, data?.details || []);
   }
 
+  // A successful answer that is not JSON usually means the request reached the
+  // wrong server (e.g. VITE_API_URL missing on the live site), so fail clearly
+  if (data === null) {
+    throw new ApiError("Unexpected response from the server. Please try again later.", response.status);
+  }
+
   // The API answers { success: true, data: ... }; return just the data
   return data && "data" in data ? data.data : data;
 }
