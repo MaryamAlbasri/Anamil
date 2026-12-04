@@ -1,18 +1,90 @@
+
 import { Router } from "express";
+import User from "../models/User.js";
 
 // Owner: Walaa
+// AI Assistance: ChatGPT helped implement the Register API,
+// input validation, duplicate-email handling, and safe responses.
 // Mounted at: /api/auth
-// Planned endpoints:
-//   POST   /register
-//   POST   /login
-//   POST   /forgot-password
-//   POST   /reset-password
-//   GET    /me              (protect)
-//   PATCH  /me              (protect, also saves craftsperson profile)
 
 const router = Router();
 
-// Add routes here, e.g.:
-// router.get("/", handler);
+// POST /api/auth/register
+router.post("/register", async (req, res, next) => {
+    try {
+        const { name, email, password, phone, city, role } = req.body ?? {};
+
+        // Validate required fields
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            password.length < 8
+        ) {
+            return res.status(400).json({
+                message: "Valid name, email and password (8+ characters) are required.",
+            });
+        }
+
+        // Public registration must not create admin accounts
+        if (role !== undefined && !["learner", "craftsperson"].includes(role)) {
+            return res.status(400).json({
+                message: "Invalid account role.",
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail,
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                message: "An account with this email already exists.",
+            });
+        }
+
+        // Password is hashed automatically by the User model
+        const user = await User.create({
+            name: name.trim(),
+            email: normalizedEmail,
+            password,
+            phone: typeof phone === "string" ? phone.trim() : "",
+            city: typeof city === "string" ? city.trim() : "",
+            role: role || "learner",
+        });
+
+        // Never return the password or reset-token fields
+        return res.status(201).json({
+            message: "Account created successfully.",
+            user: {
+                id: user._id.toString(),
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                city: user.city,
+                role: user.role,
+                status: user.status,
+            },
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "An account with this email already exists.",
+            });
+        }
+
+        if (error.name === "ValidationError") {
+            return res.status(400).json({
+                message: "Invalid registration data.",
+            });
+        }
+
+        next(error);
+    }
+});
 
 export default router;
