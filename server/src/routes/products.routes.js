@@ -16,6 +16,21 @@ import { protect, requireRole } from "../middleware/auth.js";
 
 const router = Router();
 
+// Finds a product and checks it belongs to the logged-in craftsperson.
+async function findOwnProduct(id, userId) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw createError(400, "Invalid product id");
+  }
+  const product = await Product.findById(id);
+  if (!product) {
+    throw createError(404, "Product not found");
+  }
+  if (product.craftsperson.toString() !== userId) {
+    throw createError(403, "You can only change your own products");
+  }
+  return product;
+}
+
 // GET /api/products  (?craftsperson=<id> to filter)
 // Public: lists the active products in the shop.
 router.get("/", async (req, res) => {
@@ -55,4 +70,45 @@ router.get("/:id", async (req, res) => {
 
   res.status(200).json({ success: true, data: product });
 });
+
+// POST /api/products
+// Craftsperson: adds a new product.
+router.post("/", protect, requireRole("craftsperson"), async (req, res) => {
+  const { name, description, price, stock, craft, images } = req.body;
+
+  const product = await Product.create({
+    craftsperson: req.user.id,
+    name,
+    description,
+    price,
+    stock,
+    craft,
+    images,
+  });
+
+  res.status(201).json({ success: true, data: product });
+});
+
+// PATCH /api/products/:id
+// Owner only: updates the fields that were sent.
+router.patch("/:id", protect, requireRole("craftsperson"), async (req, res) => {
+  const product = await findOwnProduct(req.params.id, req.user.id);
+
+  const allowed = ["name", "description", "price", "stock", "craft", "images", "isActive"];
+  for (const field of allowed) {
+    if (req.body[field] !== undefined) product[field] = req.body[field];
+  }
+
+  await product.save();
+  res.status(200).json({ success: true, data: product });
+});
+
+// DELETE /api/products/:id
+// Owner only: removes the product.
+router.delete("/:id", protect, requireRole("craftsperson"), async (req, res) => {
+  const product = await findOwnProduct(req.params.id, req.user.id);
+  await product.deleteOne();
+  res.status(200).json({ success: true, message: "Product deleted" });
+});
+
 export default router;
