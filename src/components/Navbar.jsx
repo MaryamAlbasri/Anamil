@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import crafts from '../data/crafts'
+import AccountMenu from './AccountMenu'
 
 const active = ({ isActive }) => (isActive ? 'text-clay' : '')
 
@@ -25,9 +26,7 @@ export default function Navbar() {
 
         {/* Right: account, cart, menu button */}
         <div className="flex items-center gap-5 text-sm font-medium text-ink">
-          <NavLink to="/login" className={({ isActive }) => `hidden whitespace-nowrap lg:block ${isActive ? 'text-clay' : ''}`}>
-            Account
-          </NavLink>
+          <AccountMenu />
           <NavLink to="/cart" aria-label="Cart"
             className={({ isActive }) => `relative flex h-8 w-8 items-center justify-center ${isActive ? 'text-clay' : 'text-ink'}`}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -61,7 +60,6 @@ export default function Navbar() {
 
           <div className="my-1 border-t border-cream" />
 
-          <NavLink to="/login" className={active} onClick={() => setOpen(false)}>Account</NavLink>
           <Link to="/find-my-hobby" onClick={() => setOpen(false)}
             className="mt-1 rounded-full bg-clay py-3 text-center text-sm font-medium text-white">
             ✦ Find my hobby

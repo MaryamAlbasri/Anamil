@@ -2,8 +2,7 @@ import { useState } from "react";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Tag from "../../components/Tag";
-import Sidebar from "../../components/Sidebar";
-import { craftspersonLinks } from "./ProfileSetup";
+import CraftspersonLayout from "../../components/CraftspersonLayout";
 
 // AI Assistance: ChatGPT helped implement the Lesson Editor,
 // including React state, form validation, time slots,
@@ -199,8 +198,7 @@ export default function LessonEditor() {
   }
 
   return (
-    <div className="md:flex">
-      <Sidebar title="CRAFTSPERSON" links={craftspersonLinks} />
+    <CraftspersonLayout>
 
       <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
         <div className="mx-auto max-w-4xl space-y-8">
@@ -346,6 +344,6 @@ export default function LessonEditor() {
           </section>
         </div>
       </main>
-    </div>
+    </CraftspersonLayout>
   );
 }
