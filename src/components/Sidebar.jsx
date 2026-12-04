@@ -9,7 +9,7 @@ export default function Sidebar({ title, links }) {
       <p className="mb-2 text-xs font-medium tracking-widest text-muted">{title}</p>
       <nav className="flex gap-2 overflow-x-auto md:flex-col">
         {links.map((l) => (
-          <NavLink key={l.to} to={l.to}
+          <NavLink key={l.to} to={l.to} end={l.end}
             className={({ isActive }) =>
               `whitespace-nowrap rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-cream font-medium text-clay' : 'text-ink'}`}>
             {l.label}
