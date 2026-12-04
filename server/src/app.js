@@ -2,6 +2,26 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 
+import { notFound, errorHandler } from "./middleware/errorHandler.js";
+
+import authRoutes from "./routes/auth.routes.js";
+import craftRoutes from "./routes/crafts.routes.js";
+import craftspeopleRoutes from "./routes/craftspeople.routes.js";
+import lessonRoutes from "./routes/lessons.routes.js";
+import lessonDetailRoutes from "./routes/lessonDetails.routes.js";
+import bookingRequestRoutes from "./routes/bookingRequests.routes.js";
+import bookingRoutes from "./routes/bookings.routes.js";
+import reviewRoutes from "./routes/reviews.routes.js";
+import productRoutes from "./routes/products.routes.js";
+import cartRoutes from "./routes/cart.routes.js";
+import orderRoutes from "./routes/orders.routes.js";
+import reportRoutes from "./routes/reports.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
+import aiRoutes from "./routes/ai.routes.js";
+import craftspersonDashboardRoutes from "./routes/dashboard/craftsperson.routes.js";
+import learnerDashboardRoutes from "./routes/dashboard/learner.routes.js";
+import adminDashboardRoutes from "./routes/dashboard/admin.routes.js";
+
 const app = express();
 
 // Middleware
@@ -23,6 +43,27 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Routers and the error handler are added in Step 4.
+// Routers (owner in brackets)
+app.use("/api/auth", authRoutes); // Walaa
+app.use("/api/crafts", craftRoutes); // Maryam
+app.use("/api/craftspeople", craftspeopleRoutes); // Maryam
+app.use("/api/lessons", lessonRoutes); // Walaa (must stay before lessonDetailRoutes)
+app.use("/api/lessons", lessonDetailRoutes); // Hawra
+app.use("/api/booking-requests", bookingRequestRoutes); // Walaa
+app.use("/api/bookings", bookingRoutes); // Hawra
+app.use("/api/reviews", reviewRoutes); // Hawra
+app.use("/api/products", productRoutes); // Hawra
+app.use("/api/cart", cartRoutes); // Hawra
+app.use("/api/orders", orderRoutes); // Hawra
+app.use("/api/reports", reportRoutes); // Maryam
+app.use("/api/admin", adminRoutes); // Maryam
+app.use("/api/ai", aiRoutes); // Maryam
+app.use("/api/dashboard/craftsperson", craftspersonDashboardRoutes); // Walaa
+app.use("/api/dashboard/learner", learnerDashboardRoutes); // Hawra
+app.use("/api/dashboard/admin", adminDashboardRoutes); // Maryam
+
+// Errors (must be last)
+app.use("/api", notFound);
+app.use(errorHandler);
 
 export default app;
