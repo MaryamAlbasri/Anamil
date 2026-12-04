@@ -4,8 +4,8 @@ Anamil is a web platform that connects people who want to learn a craft or creat
 
 This repository contains the **React front-end** (Phase 4) and the **Node.js + Express + MongoDB back-end** in `server/` (Phases 5 and 6).
 
-> **Live site (Phase 6):** _to be added after deployment_
-> **Live API:** _to be added after deployment_
+> **Live site:** https://anamil.onrender.com
+> **Live API:** https://anamil-api.onrender.com (health check: `/api/health`)
 
 ## Features
 
@@ -140,7 +140,7 @@ Bookings are saved in the browser (localStorage), so they stay after a reload. T
 
 ## API documentation
 
-Base URL: `http://localhost:4000/api` (live: _to be added_)
+Base URL: `http://localhost:4000/api` (live: `https://anamil-api.onrender.com/api`)
 
 **Response format**
 - Success: the data, e.g. `{ "success": true, "data": { ... } }`
@@ -180,15 +180,34 @@ _To be added: link or export of the Postman collection._
 
 ## Deployment (Phase 6)
 
-_To be completed after deployment:_
-- **Hosting:** front-end and back-end on Render, database on MongoDB Atlas
-- **Live URLs:** _front-end_, _API_
-- **Environment variables on Render:** same names as the table above (values are set in the Render dashboard, not in the code)
-- **Security:** HTTPS (Render), CORS limited to the front-end URL, passwords hashed with bcrypt, secrets only in environment variables
-- **Testing:** _live testing notes, Lighthouse results_
+| Part | Where | Address |
+|------|-------|---------|
+| Front-end (React) | Render Static Site `anamil` | https://anamil.onrender.com |
+| Back-end (Express) | Render Web Service `anamil-api` (Frankfurt) | https://anamil-api.onrender.com |
+| Database | MongoDB Atlas, free cluster (AWS Frankfurt), database `anamil` | private |
+
+Both services deploy automatically when a pull request is merged into `main`.
+
+**Back-end (`anamil-api`) settings:** root directory `server`, build `npm install`, start `npm start`, health check path `/api/health`.
+Environment variables (set in the Render dashboard, never in the code): `MONGO_URI`, `JWT_SECRET` (different from the development one), `NODE_ENV=production`, `CLIENT_URL=https://anamil.onrender.com`.
+
+**Front-end (`anamil`) settings:** build `npm install && npm run build`, publish directory `dist` (minified by Vite).
+Environment variable: `VITE_API_URL=https://anamil-api.onrender.com`.
+Rewrite rule `/*` → `/index.html` so React Router pages work when refreshed or opened directly.
+
+**Security**
+- HTTPS on both addresses (provided by Render)
+- CORS only allows the live front-end address (`CLIENT_URL`)
+- Passwords hashed with bcrypt; secrets only in environment variables (`.env` is git-ignored)
+- The database user can only read and write data, not change cluster settings
+- The development auth stub is switched off in production
+
+**Testing:** _live testing notes and Lighthouse results to be added._
 
 ### Known issues
+- Render's free plan puts the API to sleep after about 15 minutes without visitors; the first request after that can take 30 to 60 seconds.
 - MongoDB Atlas network access is open to all IPs (`0.0.0.0/0`) because Render's free plan has no fixed IP; access still requires the database user's password.
+- Development and production use the same database, so running `npm run seed` resets the live data too.
 - _More to be added after live testing._
 
 ## Project structure

@@ -24,3 +24,4 @@
 
 | ID  | Member | Tool (model) | Purpose | Files affected |
 |-----|--------|--------------|---------|----------------|
+| C03 | Maryam | Claude (Opus 5.5) | Guided the Render deployment (web service for the API, static site for the front-end, build and start commands, environment variables, health check, rewrite rule, CORS fix) and the live checks; updated the README deployment section and known issues. Maryam set up both services, entered the secrets herself (never shared with the AI) and tested the live site and API | `README.md`, `AI_USAGE.md` |
