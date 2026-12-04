@@ -1,6 +1,8 @@
 
 import { Router } from "express";
 import User from "../models/User.js";
+import jwt from "jsonwebtoken";
+
 
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement the Register API,
@@ -83,6 +85,71 @@ router.post("/register", async (req, res, next) => {
             });
         }
 
+        next(error);
+    }
+});
+
+// AI Assistance: ChatGPT helped implement secure login
+// with password verification, account status checks, and JWT.
+
+// POST /api/auth/login
+router.post("/login", async (req, res, next) => {
+    try {
+        const { email, password } = req.body ?? {};
+
+        if (
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            !password
+        ) {
+            return res.status(400).json({
+                message: "Email and password are required.",
+            });
+        }
+
+        const user = await User.findOne({
+            email: email.trim().toLowerCase(),
+        }).select("+password");
+
+        if (!user || !(await user.matchPassword(password))) {
+            return res.status(401).json({
+                message: "Invalid email or password.",
+            });
+        }
+
+        if (user.status !== "active") {
+            return res.status(403).json({
+                message: "This account is suspended.",
+            });
+        }
+
+        const secret = process.env.JWT_SECRET;
+
+        if (!secret) {
+            return next(new Error("JWT_SECRET is not configured"));
+        }
+
+        const token = jwt.sign(
+            { sub: user._id.toString() },
+            secret,
+            { expiresIn: "2h", algorithm: "HS256" }
+        );
+
+        return res.status(200).json({
+            message: "Login successful.",
+            token,
+            user: {
+                id: user._id.toString(),
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                city: user.city,
+                role: user.role,
+                status: user.status,
+            },
+        });
+    } catch (error) {
         next(error);
     }
 });
