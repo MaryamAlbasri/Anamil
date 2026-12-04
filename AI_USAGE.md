@@ -13,3 +13,14 @@
 | W01 | Walaa | ChatGPT (OpenAI) | Helped implement and debug account pages, reusable components, and craftsperson features, including form validation, login, password reset, profile setup, lesson management, booking requests, products, and orders. Walaa reviewed the generated code, made adjustments, and tested the main interactions in the browser. | `src/pages/accounts/SignUp.jsx`, `Login.jsx`, `ResetPassword.jsx`, `src/pages/craftsperson/ProfileSetup.jsx`, `LessonEditor.jsx`, `BookingRequests.jsx`, `Products.jsx`, `Orders.jsx`, `src/components/Button.jsx`, `Input.jsx`, `Tag.jsx`, `src/data/users.js`, `src/index.css` |
 | W02 | Walaa | ChatGPT (OpenAI) | Helped integrate shared booking data using React Context and localStorage, connect learner and craftsperson booking pages, implement status updates, and fix cancellation and review logic. Also helped resolve React errors, Git conflicts, and build issues. Walaa tested accepting, declining, and cancelling bookings, checking updated booking details, submitting reviews, preventing duplicate reviews, and running the production build. | `src/context/BookingContext.jsx`, `src/main.jsx`, `src/pages/craftsperson/BookingRequests.jsx`, `src/pages/learner/MyBookings.jsx`, `CancelBooking.jsx`, `BookingDetails.jsx`, `ReviewLesson.jsx` |
 
+
+## Phase 5 – Back-End
+
+| ID  | Member | Tool (model) | Purpose | Files affected |
+|-----|--------|--------------|---------|----------------|
+| C02 | Maryam | Claude (Opus 5.5) | Guided the MongoDB Atlas setup (free cluster, a read/write-only database user, network access) without sharing the connection string; generated the Express server skeleton (database connection, health check), the eight Mongoose models with validation, the error handler, a temporary auth stub, the validation middleware, one route file per area with its owner, and seed scripts built from the Phase 4 sample data; added the Phase 5/6 README sections and these headings. Maryam reviewed the models and work split, ran and tested each step (server connection, model check, seed), and had each file explained | `server/package.json`, `server/.env.example`, `server/src/server.js`, `server/src/app.js`, `server/src/config/db.js`, `server/src/models/*`, `server/src/middleware/*`, `server/src/utils/httpError.js`, `server/src/routes/*`, `server/src/seed/*`, `README.md`, `AI_USAGE.md` |
+
+## Phase 6 – Deployment
+
+| ID  | Member | Tool (model) | Purpose | Files affected |
+|-----|--------|--------------|---------|----------------|
