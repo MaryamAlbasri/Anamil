@@ -39,6 +39,9 @@ function WhatToBuy() {
   }, [id]);
 
   const starterItems = lesson?.checklist || [];
+  // Each checklist item needs its own key. Items from the API have "_id" (not "id"),
+  // so without this every item had the same undefined key and ticking one ticked all.
+  const itemKey = (item) => String(item._id || item.id || item.name);
 
   const toggleItem = (itemId) => {
     const nextItems = checkedItems.includes(itemId)
@@ -52,11 +55,11 @@ function WhatToBuy() {
     }
   };
 
-  const readyCount = starterItems.filter((item) => checkedItems.includes(item.id)).length;
+  const readyCount = starterItems.filter((item) => checkedItems.includes(itemKey(item))).length;
   const progress = starterItems.length ? (readyCount / starterItems.length) * 100 : 0;
 
   // Items the learner still needs to buy (not checked and not provided)
-  const missingItems = starterItems.filter((item) => !checkedItems.includes(item.id) && !item.provided);
+  const missingItems = starterItems.filter((item) => !checkedItems.includes(itemKey(item)) && !item.provided);
   // Only items linked to an in-stock shop product can go in the cart
   const canBuy = (item) => item.product && item.product.stock > 0;
   const buyableItems = missingItems.filter(canBuy);
@@ -146,11 +149,11 @@ function WhatToBuy() {
           )}
           <div className="space-y-3">
             {starterItems.map((item) => {
-              const checked = checkedItems.includes(item.id);
+              const checked = checkedItems.includes(itemKey(item));
 
               return (
                 <div
-                  key={item.id}
+                  key={itemKey(item)}
                   className={`flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-4 transition ${
                     checked ? "border-clay" : "border-transparent"
                   }`}
@@ -159,7 +162,7 @@ function WhatToBuy() {
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleItem(item.id)}
+                      onChange={() => toggleItem(itemKey(item))}
                       className="h-5 w-5 shrink-0 accent-clay"
                     />
                     <span className="min-w-0">
