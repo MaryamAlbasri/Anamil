@@ -372,7 +372,19 @@ _To be completed: register, login, password reset, me, lessons CRUD and stats, b
 _To be completed: lesson details and checklist, bookings, payment simulation, reviews, products, cart, orders, learner dashboard. Each endpoint with an example request and response._
 
 ### Postman
-_To be added: link or export of the Postman collection._
+
+Collections are in `server/postman/`. Import them in Postman (**Import → File**) and run them with the **Collection Runner**, in order.
+
+| Collection | Owner | Requests | Covers |
+|------------|-------|----------|--------|
+| `Anamil-Maryam.postman_collection.json` | Maryam | 50 (150 checks) | Health, crafts, craftspeople, AI, reports, admin, admin dashboard, including error cases (400, 401, 403, 404, 409) |
+
+**Before running Maryam's collection**
+1. In `server/`, run `npm run seed` (fresh demo data, so Huda is pending again) and `npm run dev`.
+2. In the collection's **Variables** tab, set `adminId` and `learnerId` to the `_id` of `admin@anamil.test` and `sara@anamil.test` (MongoDB Atlas → `anamil` → `users`).
+3. Keep `baseUrl` as `http://localhost:4000`. The `x-user-id` / `x-user-role` login stub only works in development, so protected requests fail on the live API until real login is merged.
+
+The AI requests accept `503` as well as `200`, because Google's free Gemini models are sometimes busy.
 
 ## Deployment (Phase 6)
 
