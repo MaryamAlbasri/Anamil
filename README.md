@@ -469,9 +469,6 @@ Delivery costs 25 SAR per order, pickup is free. Errors: `400` empty cart, missi
 | GET | `/api/dashboard/learner` | Upcoming bookings, completed count, orders in progress, total spent and reviews to write |
 
 ### Postman
-<<<<<<< HEAD
-Bookings and shop collection: [`server/postman/Anamil-Bookings-Shop.postman_collection.json`](server/postman/Anamil-Bookings-Shop.postman_collection.json). Import it in Postman, create an environment with `baseUrl` (`http://localhost:4000/api`), `learnerId`, `craftspersonId` and `productId` from the seed data, then run the requests. Each folder has the success case and the error cases (400, 401, 403, 404, 409, 402).
-=======
 
 Collections are in `server/postman/`. Import them in Postman (**Import → File**) and run them with the **Collection Runner**, in order.
 
@@ -485,7 +482,7 @@ Collections are in `server/postman/`. Import them in Postman (**Import → File*
 3. Keep `baseUrl` as `http://localhost:4000`. The `x-user-id` / `x-user-role` login stub only works in development, so protected requests fail on the live API until real login is merged.
 
 The AI requests accept `503` as well as `200`, because Google's free Gemini models are sometimes busy.
->>>>>>> d8fda17959b10812a7edec4079e4ff4a6ed4b4ab
+Bookings and shop collection: [`server/postman/Anamil-Bookings-Shop.postman_collection.json`](server/postman/Anamil-Bookings-Shop.postman_collection.json). Import it in Postman, create an environment with `baseUrl` (`http://localhost:4000/api`), `learnerId`, `craftspersonId` and `productId` from the seed data, then run the requests. Each folder has the success case and the error cases (400, 401, 403, 404, 409, 402).
 
 ## Deployment (Phase 6)
 
@@ -511,14 +508,31 @@ Rewrite rule `/*` → `/index.html` so React Router pages work when refreshed or
 - The database user can only read and write data, not change cluster settings
 - The development auth stub is switched off in production
 
-**Testing:** _live testing notes and Lighthouse results to be added._
+**Testing**
+
+Lighthouse on the live home page (https://anamil.onrender.com, Chrome, Incognito):
+
+| Run | Performance | Accessibility | Best Practices | SEO | Largest Contentful Paint |
+|-----|-------------|---------------|----------------|-----|--------------------------|
+| Mobile, before image compression | 77 | 93 | 100 | 91 | 5.7 s |
+| Desktop, before image compression | 89 | 93 | 100 | 91 | |
+| Mobile, after image compression | _to be added after deploy_ | | | | |
+
+Lighthouse's main suggestion was "Improve image delivery": the images in `public/images` were about 8 MB in total (the hero images about 800 KB each). They were compressed in place (same names, smaller files) to about 2.1 MB, so no code had to change.
+
+Learner flow tested on localhost against the API as a seeded learner: open a lesson, pick a slot, pay (and a declined card ending in `0000`), see the checklist, add to cart, change the quantity, check out with delivery, and open the order details.
 
 ### Known issues
 - Render's free plan puts the API to sleep after about 15 minutes without visitors; the first request after that can take 30 to 60 seconds.
 - MongoDB Atlas network access is open to all IPs (`0.0.0.0/0`) because Render's free plan has no fixed IP; access still requires the database user's password.
 - Development and production use the same database, so running `npm run seed` resets the live data too.
-- _More to be added after live testing._
-
+- **Learner login on the live site:** cart, bookings and orders need a logged-in learner. Until the real JWT login is merged, these pages show "Please log in" on the live site (the test headers only work in development). Fix: merge the auth branch and send the token from the API client.
+- **My bookings, booking details, cancel and review pages** still read from the shared `BookingContext`. Fix: load them from `GET /api/bookings/mine` and use `PATCH /api/bookings/:id/cancel` and `POST /api/reviews`, which are ready and tested.
+- **Reviews:** the "create review" success case could only be tested on the seeded completed booking, because a booking becomes `Completed` through the craftsperson's booking-requests route. Fix: test again once that route is merged.
+- **Delivery fee:** checkout makes one order per craftsperson, so a cart from two craftspeople pays 25 SAR delivery twice. The cart page shows this, but it may surprise users. Fix: one delivery fee per checkout, split across the orders.
+- **Images:** compressed as PNG to keep the same file names. Converting them to WebP would cut them from about 2.1 MB to about 340 KB. Fix: convert to `.webp` and update the image paths in the components.
+- **Order number** shows the full database id. Fix: add a short order code to the Order model.
+- **Payments are simulated.** No real card is charged; a card number ending in `0000` is declined on purpose for testing.
 ## Project structure
 
 ```
