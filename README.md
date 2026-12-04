@@ -284,7 +284,60 @@ Response `200 OK`:
 | Gemini answers with an empty bio | 502 | `The AI assistant could not draft a bio. Please try again.` |
 | Gemini busy, slow or not set up | 503 / 502 | same messages as the hobby finder |
 
-_Still to come: reports, admin verifications and reports, admin dashboard._
+#### Reports
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/reports` | Logged in | Report a profile, lesson, product or review (the **Report** links on a teacher's profile) |
+
+**Example:** `POST /api/reports`
+```json
+{ "targetType": "Product", "targetId": "6750...", "reason": "Price looks misleading" }
+```
+Response `201 Created` with the saved report (`status: "open"`). The server finds the owner of the reported item (`targetUser`) itself.
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Wrong `targetType`, bad id, reason not 5 to 500 characters | 400 | `Validation failed` |
+| Reporting your own content | 400 | `You cannot report your own content` |
+| Not logged in | 401 | `Not logged in` |
+| Item does not exist | 404 | `Product not found` (or Lesson, Review, Profile) |
+| Same user already has an open report on it | 409 | `You already reported this. An admin will review it soon.` |
+
+#### Admin
+
+All admin endpoints need an admin login (`401` if not logged in, `403` for other roles).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/admin/verifications` | Craftspeople waiting for approval |
+| PATCH | `/api/admin/verifications/:userId` | `{ "status": "approved" }` or `{ "status": "rejected", "reason": "..." }` |
+| GET | `/api/admin/reports?status=open` | Reports with the reported item, its owner and the reporter (`open`, `resolved` or `dismissed`) |
+| PATCH | `/api/admin/reports/:id` | `{ "status": "dismissed" }` or `{ "status": "resolved", "suspendUser": true, "adminNote": "..." }` |
+| PATCH | `/api/admin/users/:id/status` | `{ "status": "suspended" }` or `{ "status": "active" }` |
+| GET | `/api/admin/crafts` | All crafts, including hidden ones, with how many teachers and lessons use each |
+
+Approved craftspeople appear on Browse and in the AI finder; suspended users disappear from both.
+
+**Example:** `PATCH /api/admin/reports/:id`
+```json
+{ "status": "resolved", "suspendUser": true, "adminNote": "Repeated misleading prices" }
+```
+Response `200 OK`:
+```json
+{ "success": true, "data": { "id": "6751...", "status": "resolved", "userSuspended": true } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Rejecting without a reason (5 to 500 characters) | 400 | `A reason is required when rejecting` |
+| Suspending while dismissing a report | 400 | `A report must be resolved to suspend the user` |
+| Changing your own account status | 400 | `You cannot change your own account status` |
+| Suspending an admin | 403 | `Admin accounts cannot be suspended` |
+| Profile not waiting for verification | 409 | `This profile is not waiting for verification (status: approved)` |
+| Report already handled | 409 | `This report is already dismissed` |
+
+_Still to come: admin dashboard statistics._
 
 ### Auth and lessons (Walaa)
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._

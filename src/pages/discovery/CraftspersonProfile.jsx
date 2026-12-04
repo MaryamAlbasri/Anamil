@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { api } from '../../api/client'
+import ReportButton from '../../components/ReportButton'
 
 export default function CraftspersonProfile() {
   const { id } = useParams()
@@ -65,6 +66,7 @@ export default function CraftspersonProfile() {
               )}
             </div>
             {person.bio && <p className="mt-4 max-w-xl text-muted">{person.bio}</p>}
+            <ReportButton targetType="Profile" targetId={person.id} label="Report this profile" className="mt-3 inline-block" />
           </div>
         </section>
 
@@ -124,6 +126,7 @@ export default function CraftspersonProfile() {
                         {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
                       </span>
                     </div>
+                    <ReportButton targetType="Product" targetId={p.id} className="mt-3" />
                   </div>
                 </div>
               ))}
@@ -144,6 +147,7 @@ export default function CraftspersonProfile() {
                   </div>
                   {r.lessonTitle && <p className="text-xs text-muted">{r.lessonTitle}</p>}
                   <p className="mt-2 text-muted">{r.comment}</p>
+                  <ReportButton targetType="Review" targetId={r.id} className="mt-2" />
                 </div>
               ))}
             </div>
