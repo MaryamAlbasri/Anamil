@@ -173,10 +173,107 @@ _To be completed: crafts, craftspeople browse and profile, AI match and profile 
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
 
 ### Bookings and shop (Hawra)
-_To be completed: lesson details and checklist, bookings, payment simulation, reviews, products, cart, orders, learner dashboard. Each endpoint with an example request and response._
+All routes below except the public ones need a logged-in user (see Authentication). Payments are simulated: no real money moves.
+
+**Payment simulation.** Bookings and checkout take `paymentMethod` (`"Card"` or `"Apple Pay"`). For `"Card"`, send `card: { name, number, expiry, cvv }`. The card needs 16 digits, an `MM/YY` expiry in the future and a 3 or 4 digit CVV. A card number ending in `0000` is declined with **402 Payment declined**, so the failure screen can be tested.
+
+#### Lessons (public)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/lessons` | Active lessons. Optional `?craft=pottery` (slug or id) |
+| GET | `/api/lessons/:id` | One lesson with its slots and "what to buy" checklist |
+
+#### Bookings (learner)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/bookings` | Book a slot and pay. 409 if the slot is full or already booked |
+| GET | `/api/bookings/mine` | My bookings. Optional `?status=Confirmed` |
+| GET | `/api/bookings/:id` | One booking (the learner, the craftsperson or an admin) |
+| PATCH | `/api/bookings/:id/cancel` | Cancel more than 24 hours before the lesson. The seat is given back and the payment is marked refunded |
+| POST | `/api/bookings/:id/pay` | Pay a booking that is still unpaid |
+
+Example: `POST /api/bookings`
+```json
+{
+  "lessonId": "6b12a65...",
+  "date": "2026-12-19",
+  "time": "10:00 AM - 12:00 PM",
+  "note": "First time on the wheel",
+  "paymentMethod": "Card",
+  "card": { "name": "Sara Ahmed", "number": "4111 1111 1111 1111", "expiry": "12/28", "cvv": "123" }
+}
+```
+Response `201`:
+```json
+{ "success": true, "data": { "id": "...", "status": "Pending", "paymentStatus": "paid", "price": 150, "slot": { "date": "2026-12-19", "time": "10:00 AM - 12:00 PM" } } }
+```
+Errors: `400` bad date or past slot, `402` payment declined, `404` lesson or slot not found, `409` slot full or already booked.
+
+#### Reviews
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/reviews` | Learner reviews a Completed booking: `{ bookingId, rating (1-5), comment }`. One review per booking (409) |
+| GET | `/api/reviews/lesson/:lessonId` | Public: reviews for a lesson |
+| GET | `/api/reviews/craftsperson/:id` | Public: reviews for a craftsperson |
+
+The lesson's `rating` and `reviewCount` are updated after each review.
+
+#### Products
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/products` | Public: active products. Optional `?craftsperson=<id>` |
+| GET | `/api/products/mine` | Craftsperson: her products, including inactive ones |
+| GET | `/api/products/:id` | Public: one product |
+| POST | `/api/products` | Craftsperson: `{ name, description, price, stock, craft, images }` |
+| PATCH | `/api/products/:id` | Owner only: update the fields sent |
+| DELETE | `/api/products/:id` | Owner only |
+
+Example error (`POST /api/products` without a name), `400`:
+```json
+{ "success": false, "message": "Validation failed", "details": [ { "field": "name", "message": "Product name is required" } ] }
+```
+
+#### Cart (learner, saved on the user)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/cart` | My cart with product details and `subtotal` |
+| POST | `/api/cart/items` | Add `{ productId, quantity }`. Adds to the quantity if already in the cart |
+| PATCH | `/api/cart/items/:productId` | Set `{ quantity }` |
+| DELETE | `/api/cart/items/:productId` | Remove one product |
+| DELETE | `/api/cart` | Empty the cart |
+
+Errors: `400` quantity is not a whole number of 1 or more, `404` product not found or not in the cart, `409` more than the stock.
+
+#### Orders
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/orders/checkout` | Learner: turns the cart into one order per craftsperson, takes the payment, lowers the stock and empties the cart |
+| GET | `/api/orders/mine` | Learner: my orders |
+| GET | `/api/orders/incoming` | Craftsperson: orders for her products. Optional `?status=new` |
+| GET | `/api/orders/:id` | The learner, the craftsperson or an admin |
+| POST | `/api/orders/:id/pay` | Learner: pay an unpaid order |
+| PATCH | `/api/orders/:id/status` | Craftsperson: `new → preparing → shipped` (delivery) or `ready` (pickup) `→ delivered` |
+
+Example: `POST /api/orders/checkout`
+```json
+{
+  "method": "delivery",
+  "address": { "city": "Dammam", "district": "Al Faisaliyah", "street": "King Saud St", "building": "2207" },
+  "paymentMethod": "Card",
+  "card": { "name": "Sara Ahmed", "number": "4111 1111 1111 1111", "expiry": "12/28", "cvv": "123" }
+}
+```
+Response `201`: `{ "success": true, "count": 1, "data": [ { "subtotal": 150, "shipping": 25, "total": 175, "status": "new", "paymentStatus": "paid" } ] }`
+
+Delivery costs 25 SAR per order, pickup is free. Errors: `400` empty cart, missing address or wrong status step, `402` payment declined, `409` not enough stock or order already paid.
+
+#### Learner dashboard
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/dashboard/learner` | Upcoming bookings, completed count, orders in progress, total spent and reviews to write |
 
 ### Postman
-_To be added: link or export of the Postman collection._
+Bookings and shop collection: [`server/postman/Anamil-Bookings-Shop.postman_collection.json`](server/postman/Anamil-Bookings-Shop.postman_collection.json). Import it in Postman, create an environment with `baseUrl` (`http://localhost:4000/api`), `learnerId`, `craftspersonId` and `productId` from the seed data, then run the requests. Each folder has the success case and the error cases (400, 401, 403, 404, 409, 402).
 
 ## Deployment (Phase 6)
 
