@@ -1,12 +1,10 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-// AI Assistance: ChatGPT helped connect lesson reviews
-// to the shared BookingContext.
-import { useBookings } from "../../context/BookingContext.jsx";
+import { toPageBooking } from "./bookingUtils";
 
-const STORAGE_KEY = "anamil-lesson-reviews";
 const ratingWords = ["", "Poor", "Okay", "Good", "Very good", "Loved it!"];
 
 // Shared layout: navbar + cream page + footer
@@ -21,34 +19,29 @@ function Page({ children }) {
 }
 
 function ReviewLesson() {
-  // AI Assistance: ChatGPT helped use the latest booking status.
-  const { getBookingById } = useBookings();
+  const { id: bookingId } = useParams(); // a MongoDB id (string), not a number
 
-  const location = useLocation();
-  const bookingId = Number(location.pathname.split("/")[2]);
-  const booking = getBookingById(bookingId);
+  // Booking from the API: GET /api/bookings/:id
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const [existingReviews] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
+  useEffect(() => {
+    api
+      .get(`/bookings/${bookingId}`)
+      .then((data) => setBooking(toPageBooking(data)))
+      .catch(() => setBooking(null))
+      .finally(() => setLoading(false));
+  }, [bookingId]);
 
-  const alreadyReviewed = existingReviews.some((review) => review.bookingId === bookingId);
-
-  const handleSubmit = (event) => {
-    if (!booking || booking.status !== "Completed" || alreadyReviewed || submitted) {
-      setError("This booking is not eligible for a review.");
-      return;
-    }
+  // POST /api/reviews (the server allows one review per completed booking)
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (rating === 0) {
       setError("Please select a star rating.");
@@ -59,10 +52,17 @@ function ReviewLesson() {
       return;
     }
 
-    const review = { bookingId, lessonId: booking.lessonId, rating, comment: comment.trim(), createdAt: new Date().toISOString() };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...existingReviews, review]));
-    setSubmitted(true);
+    setSubmitting(true);
     setError("");
+    try {
+      await api.post("/reviews", { bookingId, rating, comment: comment.trim() });
+      setSubmitted(true);
+    } catch (err) {
+      if (err.status === 409) setAlreadyReviewed(true);
+      else setError(err.details?.[0]?.message || err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const backButton = (
@@ -70,6 +70,14 @@ function ReviewLesson() {
       Back to my bookings
     </Link>
   );
+
+  if (loading) {
+    return (
+      <Page>
+        <p className="text-muted">Loading booking...</p>
+      </Page>
+    );
+  }
 
   if (!booking) {
     return (
@@ -166,8 +174,12 @@ function ReviewLesson() {
               <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>
             )}
 
-            <button type="submit" className="mt-6 w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90">
-              Submit review
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-6 w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90 disabled:opacity-40"
+            >
+              {submitting ? "Sending..." : "Submit review"}
             </button>
           </form>
         </div>
