@@ -15,6 +15,8 @@ import AdminCrafts from './pages/admin/AdminCrafts'
 import SignUp from './pages/accounts/SignUp'
 import Login from './pages/accounts/Login'
 import ResetPassword from './pages/accounts/ResetPassword'
+import CraftspersonOverview from './pages/craftsperson/Overview'
+import CraftspersonInsights from './pages/craftsperson/Insights'
 import ProfileSetup from './pages/craftsperson/ProfileSetup'
 import LessonEditor from './pages/craftsperson/LessonEditor'
 import BookingRequests from './pages/craftsperson/BookingRequests'
@@ -53,6 +55,8 @@ export default function App() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/login" element={<Login />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/dashboard" element={<CraftspersonOverview />} />
+      <Route path="/dashboard/insights" element={<CraftspersonInsights />} />
       <Route path="/dashboard/profile" element={<ProfileSetup />} />
       <Route path="/dashboard/lessons" element={<LessonEditor />} />
       <Route path="/dashboard/bookings" element={<BookingRequests />} />

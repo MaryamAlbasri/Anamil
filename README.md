@@ -369,7 +369,104 @@ All numbers are counted from the existing collections; nothing extra is stored.
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
 
 ### Bookings and shop (Hawra)
-_To be completed: lesson details and checklist, bookings, payment simulation, reviews, products, cart, orders, learner dashboard. Each endpoint with an example request and response._
+All routes below except the public ones need a logged-in user (see Authentication). Payments are simulated: no real money moves.
+
+**Payment simulation.** Bookings and checkout take `paymentMethod` (`"Card"` or `"Apple Pay"`). For `"Card"`, send `card: { name, number, expiry, cvv }`. The card needs 16 digits, an `MM/YY` expiry in the future and a 3 or 4 digit CVV. A card number ending in `0000` is declined with **402 Payment declined**, so the failure screen can be tested.
+
+#### Lessons (public)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/lessons` | Active lessons. Optional `?craft=pottery` (slug or id) |
+| GET | `/api/lessons/:id` | One lesson with its slots and "what to buy" checklist |
+
+#### Bookings (learner)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/bookings` | Book a slot and pay. 409 if the slot is full or already booked |
+| GET | `/api/bookings/mine` | My bookings. Optional `?status=Confirmed` |
+| GET | `/api/bookings/:id` | One booking (the learner, the craftsperson or an admin) |
+| PATCH | `/api/bookings/:id/cancel` | Cancel more than 24 hours before the lesson. The seat is given back and the payment is marked refunded |
+| POST | `/api/bookings/:id/pay` | Pay a booking that is still unpaid |
+
+Example: `POST /api/bookings`
+```json
+{
+  "lessonId": "6b12a65...",
+  "date": "2026-12-19",
+  "time": "10:00 AM - 12:00 PM",
+  "note": "First time on the wheel",
+  "paymentMethod": "Card",
+  "card": { "name": "Sara Ahmed", "number": "4111 1111 1111 1111", "expiry": "12/28", "cvv": "123" }
+}
+```
+Response `201`:
+```json
+{ "success": true, "data": { "id": "...", "status": "Pending", "paymentStatus": "paid", "price": 150, "slot": { "date": "2026-12-19", "time": "10:00 AM - 12:00 PM" } } }
+```
+Errors: `400` bad date or past slot, `402` payment declined, `404` lesson or slot not found, `409` slot full or already booked.
+
+#### Reviews
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/reviews` | Learner reviews a Completed booking: `{ bookingId, rating (1-5), comment }`. One review per booking (409) |
+| GET | `/api/reviews/lesson/:lessonId` | Public: reviews for a lesson |
+| GET | `/api/reviews/craftsperson/:id` | Public: reviews for a craftsperson |
+
+The lesson's `rating` and `reviewCount` are updated after each review.
+
+#### Products
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/products` | Public: active products. Optional `?craftsperson=<id>` |
+| GET | `/api/products/mine` | Craftsperson: her products, including inactive ones |
+| GET | `/api/products/:id` | Public: one product |
+| POST | `/api/products` | Craftsperson: `{ name, description, price, stock, craft, images }` |
+| PATCH | `/api/products/:id` | Owner only: update the fields sent |
+| DELETE | `/api/products/:id` | Owner only |
+
+Example error (`POST /api/products` without a name), `400`:
+```json
+{ "success": false, "message": "Validation failed", "details": [ { "field": "name", "message": "Product name is required" } ] }
+```
+
+#### Cart (learner, saved on the user)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/cart` | My cart with product details and `subtotal` |
+| POST | `/api/cart/items` | Add `{ productId, quantity }`. Adds to the quantity if already in the cart |
+| PATCH | `/api/cart/items/:productId` | Set `{ quantity }` |
+| DELETE | `/api/cart/items/:productId` | Remove one product |
+| DELETE | `/api/cart` | Empty the cart |
+
+Errors: `400` quantity is not a whole number of 1 or more, `404` product not found or not in the cart, `409` more than the stock.
+
+#### Orders
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/orders/checkout` | Learner: turns the cart into one order per craftsperson, takes the payment, lowers the stock and empties the cart |
+| GET | `/api/orders/mine` | Learner: my orders |
+| GET | `/api/orders/incoming` | Craftsperson: orders for her products. Optional `?status=new` |
+| GET | `/api/orders/:id` | The learner, the craftsperson or an admin |
+| POST | `/api/orders/:id/pay` | Learner: pay an unpaid order |
+| PATCH | `/api/orders/:id/status` | Craftsperson: `new → preparing → shipped` (delivery) or `ready` (pickup) `→ delivered` |
+
+Example: `POST /api/orders/checkout`
+```json
+{
+  "method": "delivery",
+  "address": { "city": "Dammam", "district": "Al Faisaliyah", "street": "King Saud St", "building": "2207" },
+  "paymentMethod": "Card",
+  "card": { "name": "Sara Ahmed", "number": "4111 1111 1111 1111", "expiry": "12/28", "cvv": "123" }
+}
+```
+Response `201`: `{ "success": true, "count": 1, "data": [ { "subtotal": 150, "shipping": 25, "total": 175, "status": "new", "paymentStatus": "paid" } ] }`
+
+Delivery costs 25 SAR per order, pickup is free. Errors: `400` empty cart, missing address or wrong status step, `402` payment declined, `409` not enough stock or order already paid.
+
+#### Learner dashboard
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/dashboard/learner` | Upcoming bookings, completed count, orders in progress, total spent and reviews to write |
 
 ### Postman
 
@@ -385,6 +482,7 @@ Collections are in `server/postman/`. Import them in Postman (**Import → File*
 3. Keep `baseUrl` as `http://localhost:4000`. The `x-user-id` / `x-user-role` login stub only works in development, so protected requests fail on the live API until real login is merged.
 
 The AI requests accept `503` as well as `200`, because Google's free Gemini models are sometimes busy.
+Bookings and shop collection: [`server/postman/Anamil-Bookings-Shop.postman_collection.json`](server/postman/Anamil-Bookings-Shop.postman_collection.json). Import it in Postman, create an environment with `baseUrl` (`http://localhost:4000/api`), `learnerId`, `craftspersonId` and `productId` from the seed data, then run the requests. Each folder has the success case and the error cases (400, 401, 403, 404, 409, 402).
 
 ## Deployment (Phase 6)
 
@@ -410,14 +508,31 @@ Rewrite rule `/*` → `/index.html` so React Router pages work when refreshed or
 - The database user can only read and write data, not change cluster settings
 - The development auth stub is switched off in production
 
-**Testing:** _live testing notes and Lighthouse results to be added._
+**Testing**
+
+Lighthouse on the live home page (https://anamil.onrender.com, Chrome, Incognito):
+
+| Run | Performance | Accessibility | Best Practices | SEO | Largest Contentful Paint |
+|-----|-------------|---------------|----------------|-----|--------------------------|
+| Mobile, before image compression | 77 | 93 | 100 | 91 | 5.7 s |
+| Desktop, before image compression | 89 | 93 | 100 | 91 | |
+| Mobile, after image compression | _to be added after deploy_ | | | | |
+
+Lighthouse's main suggestion was "Improve image delivery": the images in `public/images` were about 8 MB in total (the hero images about 800 KB each). They were compressed in place (same names, smaller files) to about 2.1 MB, so no code had to change.
+
+Learner flow tested on localhost against the API as a seeded learner: open a lesson, pick a slot, pay (and a declined card ending in `0000`), see the checklist, add to cart, change the quantity, check out with delivery, and open the order details.
 
 ### Known issues
 - Render's free plan puts the API to sleep after about 15 minutes without visitors; the first request after that can take 30 to 60 seconds.
 - MongoDB Atlas network access is open to all IPs (`0.0.0.0/0`) because Render's free plan has no fixed IP; access still requires the database user's password.
 - Development and production use the same database, so running `npm run seed` resets the live data too.
-- _More to be added after live testing._
-
+- **Learner login on the live site:** cart, bookings and orders need a logged-in learner. Until the real JWT login is merged, these pages show "Please log in" on the live site (the test headers only work in development). Fix: merge the auth branch and send the token from the API client.
+- **My bookings, booking details, cancel and review pages** still read from the shared `BookingContext`. Fix: load them from `GET /api/bookings/mine` and use `PATCH /api/bookings/:id/cancel` and `POST /api/reviews`, which are ready and tested.
+- **Reviews:** the "create review" success case could only be tested on the seeded completed booking, because a booking becomes `Completed` through the craftsperson's booking-requests route. Fix: test again once that route is merged.
+- **Delivery fee:** checkout makes one order per craftsperson, so a cart from two craftspeople pays 25 SAR delivery twice. The cart page shows this, but it may surprise users. Fix: one delivery fee per checkout, split across the orders.
+- **Images:** compressed as PNG to keep the same file names. Converting them to WebP would cut them from about 2.1 MB to about 340 KB. Fix: convert to `.webp` and update the image paths in the components.
+- **Order number** shows the full database id. Fix: add a short order code to the Order model.
+- **Payments are simulated.** No real card is charged; a card number ending in `0000` is declined on purpose for testing.
 ## Project structure
 
 ```

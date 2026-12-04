@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Input from "../../components/Input";
 import Button from "../../components/Button";
-import Sidebar from "../../components/Sidebar";
+import CraftspersonLayout from "../../components/CraftspersonLayout";
 import { api } from "../../api/client";
 
 // AI Assistance: ChatGPT helped implement the Craftsperson
@@ -117,8 +117,7 @@ export default function ProfileSetup() {
   }
 
   return (
-    <div className="md:flex">
-      <Sidebar title="CRAFTSPERSON" links={craftspersonLinks} />
+    <CraftspersonLayout>
 
       <main className="min-h-screen flex-1 bg-cream px-4 py-12 text-ink">
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-6 shadow-sm sm:p-8">
@@ -224,6 +223,6 @@ export default function ProfileSetup() {
           )}
         </div>
       </main>
-    </div>
+    </CraftspersonLayout>
   );
 }

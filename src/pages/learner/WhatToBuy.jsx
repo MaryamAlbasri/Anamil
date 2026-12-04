@@ -1,43 +1,86 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
-const starterItems = [
-  { id: 1, name: "Apron", description: "Protects your clothes from wet clay.", price: 40, shopLink: true, provided: false },
-  { id: 2, name: "Small towel", description: "Keeps your hands dry between steps.", price: 15, shopLink: false, provided: false },
-  { id: 3, name: "Trimming tool set", description: "Used to shape and trim the base of your cup.", price: 60, shopLink: true, provided: false },
-  { id: 4, name: "Natural sponge", description: "Smooths the surface while throwing.", price: 10, shopLink: false, provided: false },
-  { id: 5, name: "Clay (2 kg)", description: "Provided by the craftsperson in your first lesson.", price: 0, shopLink: false, provided: true },
-];
-
-const STORAGE_KEY = "anamil-starter-checklist";
-
 function WhatToBuy() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState("");
+  const storageKey = `anamil-starter-checklist-${id}`;
+
+  // Lesson and its checklist from the API: GET /api/lessons/:id
+  const [lesson, setLesson] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Ticked items are remembered on this device for this lesson
   const [checkedItems, setCheckedItems] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      return Array.isArray(saved) ? saved : [1, 2];
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      return Array.isArray(saved) ? saved : [];
     } catch {
-      return [1, 2];
+      return [];
     }
   });
 
-  const toggleItem = (id) => {
-    const nextItems = checkedItems.includes(id)
-      ? checkedItems.filter((itemId) => itemId !== id)
-      : [...checkedItems, id];
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/lessons/${id}`)
+      .then((data) => !cancelled && setLesson(data))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const starterItems = lesson?.checklist || [];
+
+  const toggleItem = (itemId) => {
+    const nextItems = checkedItems.includes(itemId)
+      ? checkedItems.filter((x) => x !== itemId)
+      : [...checkedItems, itemId];
     setCheckedItems(nextItems);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextItems));
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextItems));
+    } catch {
+      // Storage unavailable: the ticks still work until the page is closed
+    }
   };
 
   const readyCount = starterItems.filter((item) => checkedItems.includes(item.id)).length;
-  const progress = (readyCount / starterItems.length) * 100;
+  const progress = starterItems.length ? (readyCount / starterItems.length) * 100 : 0;
 
   // Items the learner still needs to buy (not checked and not provided)
-  const missingTotal = starterItems
-    .filter((item) => !checkedItems.includes(item.id) && !item.provided)
-    .reduce((sum, item) => sum + item.price, 0);
+  const missingItems = starterItems.filter((item) => !checkedItems.includes(item.id) && !item.provided);
+  // Only items linked to an in-stock shop product can go in the cart
+  const canBuy = (item) => item.product && item.product.stock > 0;
+  const buyableItems = missingItems.filter(canBuy);
+  const missingTotal = buyableItems.reduce((sum, item) => sum + item.product.price, 0);
+
+  // POST /api/cart/items for each missing item sold on Anamil, then open the cart
+  const addMissingToCart = async () => {
+    setAdding(true);
+    setAddError("");
+    const failed = [];
+    for (const item of buyableItems) {
+      try {
+        await api.post("/cart/items", { productId: item.product.id, quantity: 1 });
+      } catch (err) {
+        failed.push(`${item.name}: ${err.message}`);
+      }
+    }
+    setAdding(false);
+    if (failed.length > 0 && failed.length === buyableItems.length) {
+      setAddError(failed.join(" · "));
+      return;
+    }
+    navigate("/cart");
+  };
 
   const booking = (() => {
     try {
@@ -51,21 +94,40 @@ function WhatToBuy() {
     ? new Date(`${booking.date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
     : "Date to be confirmed";
 
+  if (loading || error || !lesson) {
+    return (
+      <>
+        <Navbar />
+        <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12 text-center">
+          <div>
+            <h1 className="font-serif text-4xl italic text-ink">
+              {loading ? "Loading checklist..." : "Checklist not available"}
+            </h1>
+            {error && <p className="mt-3 text-muted">{error}</p>}
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  const craftName = lesson.craft?.name?.toLowerCase() || "first";
+
   return (
     <>
       <Navbar />
 
       <main className="min-h-screen bg-cream px-6 py-10">
         <div className="mx-auto max-w-3xl">
-          <Link to="/lessons/1" className="text-sm text-muted hover:text-clay">
+          <Link to={`/lessons/${id}`} className="text-sm text-muted hover:text-clay">
             ← Back to lesson
           </Link>
 
           <h1 className="mt-6 font-serif text-4xl italic text-ink">
-            Before your first <span className="text-clay">pottery</span> lesson
+            Before your first <span className="text-clay">{craftName}</span> lesson
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Wheel throwing for beginners · {displayDate} with Noura Alqahtani
+            {lesson.title} · {displayDate} with {lesson.craftsperson?.name}
           </p>
 
           {/* Progress */}
@@ -79,6 +141,9 @@ function WhatToBuy() {
           </div>
 
           {/* Checklist */}
+          {starterItems.length === 0 && (
+            <p className="rounded-2xl bg-white p-4 text-sm text-muted">Nothing to buy for this lesson.</p>
+          )}
           <div className="space-y-3">
             {starterItems.map((item) => {
               const checked = checkedItems.includes(item.id);
@@ -110,11 +175,13 @@ function WhatToBuy() {
                       <span className="rounded-full bg-blush px-3 py-1 text-xs text-clay">Provided</span>
                     ) : (
                       <>
-                        <span className="text-sm text-ink">~{item.price} SAR</span>
-                        {item.shopLink && (
-                          <span className="text-xs text-clay" title="Shop link coming soon">
-                            View in shop
-                          </span>
+                        <span className="text-sm text-ink">~{item.product?.price ?? item.price} SAR</span>
+                        {!item.product ? (
+                          <span className="text-xs text-muted">Not sold on Anamil</span>
+                        ) : item.product.stock > 0 ? (
+                          <span className="text-xs text-clay">In the shop</span>
+                        ) : (
+                          <span className="text-xs text-red-600">Out of stock</span>
                         )}
                       </>
                     )}
@@ -128,16 +195,26 @@ function WhatToBuy() {
             Tick the items you already have. Prices are approximate and set by the craftsperson.
           </p>
 
+          {addError && (
+            <p role="alert" className="mt-4 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{addError}</p>
+          )}
+
           {/* Actions */}
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              to="/cart"
-              className="flex-1 rounded-full bg-clay px-5 py-3 text-center font-medium text-white hover:opacity-90"
+            <button
+              type="button"
+              onClick={addMissingToCart}
+              disabled={adding || buyableItems.length === 0}
+              className="flex-1 rounded-full bg-clay px-5 py-3 text-center font-medium text-white hover:opacity-90 disabled:opacity-40"
             >
-              Add missing items to cart · {missingTotal} SAR
-            </Link>
+              {adding
+                ? "Adding to cart..."
+                : buyableItems.length === 0
+                ? "Nothing to add from the shop"
+                : `Add ${buyableItems.length} missing item${buyableItems.length > 1 ? "s" : ""} to cart · ${missingTotal} SAR`}
+            </button>
             <Link
-              to="/lessons/1"
+              to={`/lessons/${id}`}
               className="flex-1 rounded-full border border-ink px-5 py-3 text-center font-medium text-ink hover:bg-white"
             >
               Back to lesson details
