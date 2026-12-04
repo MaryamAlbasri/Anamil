@@ -10,7 +10,7 @@ This repository contains the **React front-end** (Phase 4) and the **Node.js + E
 ## Features
 
 - **Home**: hero slideshow, AI search, hobby categories and featured teachers
-- **AI hobby finder**: describe what you enjoy and get 3 matching hobbies (simulated AI with loading and error states)
+- **AI hobby finder**: describe what you enjoy and get up to 3 matching hobbies, chosen by Google Gemini from Anamil's crafts list
 - **Browse**: filter teachers by craft, city and price, with a no-results state
 - **Teacher profile**: lessons, shop and reviews tabs, and a "log in to book" modal
 - **Accounts**: sign up, log in and password reset forms with validation
@@ -89,7 +89,8 @@ npm run preview
 | `JWT_SECRET` | a long random string | Signs login tokens. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `PORT` | `4000` | API port (Render sets its own) |
 | `CLIENT_URL` | `http://localhost:5173` | Front-end address allowed by CORS |
-| `AI_API_KEY` | _(empty for now)_ | Key for the AI features |
+| `AI_API_KEY` | from [Google AI Studio](https://aistudio.google.com) | Gemini API key for the AI features (without it, AI endpoints answer 503) |
+| `AI_MODEL` | `gemini-3.5-flash-lite` _(optional)_ | Gemini model to try first; leave empty for the default (backups are tried automatically) |
 
 `.env` is listed in `.gitignore` and must never be committed or pasted into AI tools.
 
@@ -128,7 +129,7 @@ All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run s
 **Try these:**
 - On a lesson page, pick a December date and time, then continue to payment to finish a booking.
 - On Home, type *"something calm and quiet for my weekends"* in the search and press **Find**.
-- In the AI finder, include the word **error** in your description to see the error state.
+- **AI finder error state:** stop the API server (or remove `AI_API_KEY`) and search; the page shows a friendly error.
 - On a teacher profile, click **Book** to see the login-required modal.
 - In Browse, pick filters with no match (e.g. Photography + Riyadh) to see the empty state.
 - **Payment failed:** use any card number ending in `0000`.
@@ -223,7 +224,67 @@ Only approved, active craftspeople are returned; a craftsperson whose verificati
 | Id is not a valid id | 400 | `Invalid craftsperson id` |
 | Not found or not approved | 404 | `Craftsperson not found` |
 
-_Still to come: AI match and profile drafting, reports, admin verifications and reports, admin dashboard._
+#### AI hobby finder
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/ai/match` | Public | Up to 3 crafts that fit a plain-language description, chosen by Google Gemini |
+
+How it works: the server sends the description and Anamil's list of active crafts that at least one approved teacher teaches (so every suggestion leads to real teachers) to Gemini and asks for JSON in a fixed shape, where the craft can only be one of our slugs. The answer is then checked again on the server (unknown crafts and duplicates removed, at most 3), and each match gets the number of approved teachers for that craft. The API key stays on the server and is never sent to the browser. Free Gemini models are sometimes overloaded, so if a model is busy, times out or gives an unusable answer, the server tries the next one: `AI_MODEL` (default `gemini-3.5-flash-lite`, which usually answers in 1 to 2 seconds), then `gemini-flash-lite-latest`, then `gemini-flash-latest`. To check the key and the models, run `node scripts/check-ai.js` in `server/`.
+
+**Example:** `POST /api/ai/match`
+```json
+{ "description": "something calm I can do with my hands on weekends" }
+```
+Response `200 OK`:
+```json
+{
+  "success": true,
+  "data": {
+    "matches": [
+      { "slug": "pottery", "name": "Pottery", "image": "/images/pottery.png",
+        "reason": "Shaping clay is slow and calming, perfect for relaxed weekends.", "teacherCount": 1 },
+      { "slug": "calligraphy", "name": "Calligraphy", "image": "/images/calligraphy.png",
+        "reason": "Quiet, focused and only needs pens, ink and paper.", "teacherCount": 1 }
+    ]
+  }
+}
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Description missing, or not 10 to 500 characters | 400 | `Validation failed` |
+| Gemini rejects the request, or no model gives a usable answer | 502 | `The AI assistant is not available right now. Please try again.` |
+| Every model takes more than 12 seconds | 502 | `The AI assistant took too long to answer. Please try again.` |
+| Every model is overloaded or over the free quota (503 / 429) | 503 | `The AI assistant is busy right now. Please try again in a minute.` |
+| `AI_API_KEY` not set | 503 | `The AI assistant is not set up yet. Please try again later.` |
+
+#### AI bio drafting
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/ai/profile-draft` | Craftsperson | Drafts a short first-person bio from the craftsperson's notes (used by **✦ Draft my bio with AI** on Profile Setup) |
+
+The prompt tells Gemini to use only the facts given (no invented awards or numbers) and to answer in the language of the notes. The craftsperson can edit the draft before saving.
+
+**Example:** `POST /api/ai/profile-draft`
+```json
+{ "craft": "Pottery", "city": "Riyadh", "experience": "8 years at my own studio",
+  "style": "earthy glazes and simple shapes", "teaching": "beginner wheel classes" }
+```
+Response `200 OK`:
+```json
+{ "success": true, "data": { "bio": "I'm a potter based in Riyadh with eight years of experience in my own studio..." } }
+```
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| A note missing or not 2 to 300 characters | 400 | `Validation failed` |
+| Not logged in / not a craftsperson | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
+| Gemini answers with an empty bio | 502 | `The AI assistant could not draft a bio. Please try again.` |
+| Gemini busy, slow or not set up | 503 / 502 | same messages as the hobby finder |
+
+_Still to come: reports, admin verifications and reports, admin dashboard._
 
 ### Auth and lessons (Walaa)
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._

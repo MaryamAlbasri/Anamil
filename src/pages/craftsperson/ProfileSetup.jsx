@@ -2,10 +2,11 @@ import { useState } from "react";
 import Input from "../../components/Input";
 import Button from "../../components/Button";
 import Sidebar from "../../components/Sidebar";
+import { api } from "../../api/client";
 
 // AI Assistance: ChatGPT helped implement the Craftsperson
 // Profile Setup page, including image validation,
-// a simulated AI bio draft, and profile submission.
+// a simulated AI bio draft (now a real AI draft, see generateBio), and profile submission.
 
 // Shared sidebar links for all craftsperson dashboard pages
 export const craftspersonLinks = [
@@ -71,25 +72,35 @@ export default function ProfileSetup() {
     setPhotos((previous) => previous.filter((_, photoIndex) => photoIndex !== index));
   }
 
-  function generateBio() {
+  // AI bio draft (Maryam, Phase 5): POST /api/ai/profile-draft asks Gemini to write a
+  // short first-person bio from the craftsperson's notes. They can still edit it before saving.
+  async function generateBio() {
     if (!form.craft || !form.experience.trim() || !form.style.trim() || !form.teaching.trim()) {
       setErrors((previous) => ({ ...previous, bio: "Complete your craft and notes before drafting a bio." }));
       return;
     }
 
     setLoading(true);
-
-    // Simulated AI draft for the front-end prototype. No external AI API is called.
-    const draft =
-      `I am a ${form.craft.toLowerCase()} craftsperson based in ` +
-      `${form.city.trim() || "Saudi Arabia"}. ` +
-      `My experience includes ${form.experience.trim()}. ` +
-      `My creative style focuses on ${form.style.trim()}. ` +
-      `I enjoy sharing my knowledge by teaching ${form.teaching.trim()}.`;
-
-    setForm((previous) => ({ ...previous, bio: draft }));
     setErrors((previous) => ({ ...previous, bio: "" }));
-    setLoading(false);
+
+    try {
+      const { bio } = await api.post("/ai/profile-draft", {
+        craft: form.craft,
+        city: form.city.trim(),
+        experience: form.experience.trim(),
+        style: form.style.trim(),
+        teaching: form.teaching.trim(),
+      });
+      setForm((previous) => ({ ...previous, bio }));
+    } catch (err) {
+      const message =
+        err.status === 401 || err.status === 403
+          ? "Log in as a craftsperson to use the AI draft."
+          : err.message;
+      setErrors((previous) => ({ ...previous, bio: message }));
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleSubmit(event) {
@@ -193,9 +204,9 @@ export default function ProfileSetup() {
 
               <div className="space-y-3">
                 <h2 className="text-xl font-semibold">Your profile bio</h2>
-                <p className="text-sm text-muted">Use the demo draft helper or write your own bio.</p>
+                <p className="text-sm text-muted">Let AI draft a bio from your notes, then edit it, or write your own.</p>
                 <Button type="button" variant="secondary" onClick={generateBio} disabled={loading}>
-                  {loading ? "Drafting..." : "Draft my bio (Demo)"}
+                  {loading ? "Drafting..." : "✦ Draft my bio with AI"}
                 </Button>
                 <textarea
                   name="bio"
