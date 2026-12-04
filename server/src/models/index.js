@@ -1,0 +1,10 @@
+// One place to import every model from:
+// import { User, Lesson } from "../models/index.js";
+export { default as User } from "./User.js";
+export { default as Craft } from "./Craft.js";
+export { default as Lesson } from "./Lesson.js";
+export { default as Product } from "./Product.js";
+export { default as Booking } from "./Booking.js";
+export { default as Order } from "./Order.js";
+export { default as Review } from "./Review.js";
+export { default as Report } from "./Report.js";

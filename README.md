@@ -2,7 +2,10 @@
 
 Anamil is a web platform that connects people who want to learn a craft or creative hobby with the teachers who practise it. Teachers get a professional profile, a shop and an organized lesson booking system. Beginners get an AI assistant that turns a plain description of their interests into matching hobbies, connects them with local teachers, and gives them a starter list of what to buy before their first lesson.
 
-This repository contains the **Phase 4 front-end prototype** built with React. All data is sample data stored in the front-end; there is no back-end, real login, real payment or real AI yet.
+This repository contains the **React front-end** (Phase 4) and the **Node.js + Express + MongoDB back-end** in `server/` (Phases 5 and 6).
+
+> **Live site (Phase 6):** _to be added after deployment_
+> **Live API:** _to be added after deployment_
 
 ## Features
 
@@ -27,22 +30,45 @@ This repository contains the **Phase 4 front-end prototype** built with React. A
 | [React Router](https://reactrouter.com) | Page navigation |
 | React Context + localStorage | Shared booking data that survives a page refresh |
 | Google Fonts (DM Sans, Instrument Serif) | Typography |
+| [Node.js](https://nodejs.org) + [Express 5](https://expressjs.com) | Back-end REST API |
+| [MongoDB Atlas](https://www.mongodb.com/atlas) + [Mongoose](https://mongoosejs.com) | Database and data models |
+| bcryptjs, jsonwebtoken | Password hashing and login tokens |
+| express-validator | Request validation |
+| [Render](https://render.com) | Hosting (front-end and back-end) |
 
 ## Getting started
 
 ### Requirements
 - [Node.js](https://nodejs.org) 20 or newer (includes npm)
 - Git
+- A MongoDB Atlas connection string (ask the team lead; never commit it)
 
-### Installation
+### 1. Clone
 ```bash
 git clone https://github.com/MaryamAlbasri/Anamil.git
 cd Anamil
-npm install
 ```
 
-### Run the app
+### 2. Back-end (`server/`)
 ```bash
+cd server
+npm install
+cp .env.example .env      # then fill in the values (see below)
+npm run seed              # deletes all data and inserts the demo data
+npm run dev               # API on http://localhost:4000
+```
+Check it works: open http://localhost:4000/api/health, it should show `"database": "connected"`.
+
+| Script | What it does |
+|--------|--------------|
+| `npm run dev` | Starts the API and restarts it when a file changes (nodemon) |
+| `npm start` | Starts the API (used by Render) |
+| `npm run seed` | Deletes all data and inserts the demo data |
+| `npm run seed:check` | Checks the demo data against the models without writing anything |
+
+### 3. Front-end (repo root, in a second terminal)
+```bash
+npm install
 npm run dev
 ```
 Then open http://localhost:5173 in your browser.
@@ -55,7 +81,30 @@ npm run build
 npm run preview
 ```
 
-No API keys or environment variables are needed for this phase.
+### Environment variables (`server/.env`)
+
+| Variable | Example | Purpose |
+|----------|---------|---------|
+| `MONGO_URI` | `mongodb+srv://<user>:<password>@<cluster-host>/anamil?retryWrites=true&w=majority` | MongoDB Atlas connection string (database `anamil`) |
+| `JWT_SECRET` | a long random string | Signs login tokens. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `PORT` | `4000` | API port (Render sets its own) |
+| `CLIENT_URL` | `http://localhost:5173` | Front-end address allowed by CORS |
+| `AI_API_KEY` | _(empty for now)_ | Key for the AI features |
+
+`.env` is listed in `.gitignore` and must never be committed or pasted into AI tools.
+
+### Demo logins
+
+All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run seed`).
+
+| Role | Email | Notes |
+|------|-------|-------|
+| Admin | `admin@anamil.test` | Verifications and reports |
+| Learner | `sara@anamil.test` | Has bookings and orders |
+| Learner | `fatima@anamil.test` | Has a booking and an order |
+| Craftsperson | `noura@anamil.test` | Pottery: lessons, products, orders |
+| Craftsperson | `lina@anamil.test` | Weaving |
+| Craftsperson | `huda@anamil.test` | Verification still pending |
 
 ## Usage
 
@@ -89,6 +138,59 @@ No API keys or environment variables are needed for this phase.
 
 Bookings are saved in the browser (localStorage), so they stay after a reload. To reset the sample data, run `localStorage.clear()` in the browser console and refresh.
 
+## API documentation
+
+Base URL: `http://localhost:4000/api` (live: _to be added_)
+
+**Response format**
+- Success: the data, e.g. `{ "success": true, "data": { ... } }`
+- Error: `{ "success": false, "message": "...", "details": [ { "field": "...", "message": "..." } ] }`
+
+**Status codes used**
+
+| Code | Meaning |
+|------|---------|
+| 200 / 201 | OK / created |
+| 400 | Invalid data (validation failed, bad id, bad JSON) |
+| 401 | Not logged in |
+| 403 | Logged in but not allowed (wrong role or not the owner) |
+| 404 | Not found |
+| 409 | Conflict (e.g. email already registered) |
+| 500 | Server error |
+
+**Authentication**
+_Walaa: explain login and the `Authorization: Bearer <token>` header here._
+Until real login is merged, protected routes accept two test headers in development only: `x-user-id` (a user id from the seed data) and `x-user-role` (`learner`, `craftsperson` or `admin`).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health` | API and database status |
+
+### Discovery, AI and admin (Maryam)
+_To be completed: crafts, craftspeople browse and profile, AI match and profile drafting, reports, admin verifications and reports, admin dashboard. Each endpoint with an example request and response._
+
+### Auth and lessons (Walaa)
+_To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
+
+### Bookings and shop (Hawra)
+_To be completed: lesson details and checklist, bookings, payment simulation, reviews, products, cart, orders, learner dashboard. Each endpoint with an example request and response._
+
+### Postman
+_To be added: link or export of the Postman collection._
+
+## Deployment (Phase 6)
+
+_To be completed after deployment:_
+- **Hosting:** front-end and back-end on Render, database on MongoDB Atlas
+- **Live URLs:** _front-end_, _API_
+- **Environment variables on Render:** same names as the table above (values are set in the Render dashboard, not in the code)
+- **Security:** HTTPS (Render), CORS limited to the front-end URL, passwords hashed with bcrypt, secrets only in environment variables
+- **Testing:** _live testing notes, Lighthouse results_
+
+### Known issues
+- MongoDB Atlas network access is open to all IPs (`0.0.0.0/0`) because Render's free plan has no fixed IP; access still requires the database user's password.
+- _More to be added after live testing._
+
 ## Project structure
 
 ```
@@ -106,18 +208,37 @@ src/
 ├── index.css     Tailwind import and theme colors (clay, ink, cream, blush, gold, muted)
 └── main.jsx      App entry point (BrowserRouter + BookingProvider)
 public/images/    Logo, hero images and hobby photos
-AI_USAGE.md       AI usage declaration for this phase
+server/           Back-end (see below)
+AI_USAGE.md       AI usage declarations for all phases
+```
+
+```
+server/
+├── src/
+│   ├── config/db.js      MongoDB connection
+│   ├── models/           Mongoose models (User, Craft, Lesson, Product, Booking, Order, Review, Report)
+│   ├── middleware/       errorHandler, auth (protect, requireRole), validate
+│   ├── routes/           One router per area (owner written at the top of each file)
+│   │   └── dashboard/    Statistics for craftsperson, learner and admin dashboards
+│   ├── seed/             Demo data, one file per area
+│   ├── utils/            createError helper
+│   ├── app.js            Express app: middleware, routers, error handler
+│   └── server.js         Entry point: loads .env, connects to MongoDB, starts the API
+├── .env.example          Environment variable names (copy to .env)
+└── package.json
 ```
 
 ## Team
 
 | Member | Role | Area |
 |--------|------|------|
-| Maryam Albasri | Team lead, discovery and admin | Home, AI finder, Browse, teacher profile, How it works, About, admin pages, 404 |
-| Walaa Almarzooq | Accounts and craftsperson | Sign up, log in, password reset, craftsperson dashboard pages, shared booking context, shared Button/Input/Tag |
-| Hawra Alyousif | Learner flow | Lesson details and booking, payment, starter checklist, my bookings, cart, checkout and order pages |
+| Maryam Albasri | Team lead, discovery and admin | Home, AI finder, Browse, teacher profile, How it works, About, admin pages, 404. **Back-end:** server skeleton, models, seed data, crafts, craftspeople, AI, reports, admin API, deployment |
+| Walaa Almarzooq | Accounts and craftsperson | Sign up, log in, password reset, craftsperson dashboard pages, shared booking context, shared Button/Input/Tag. **Back-end:** auth and JWT, lessons, booking requests, craftsperson dashboard API, security |
+| Hawra Alyousif | Learner flow | Lesson details and booking, payment, starter checklist, my bookings, cart, checkout and order pages. **Back-end:** lesson details, bookings, payments, reviews, products, cart, orders, learner dashboard API, live testing |
+
 
 **Note on commit authors:** the commits authored as `Hawrza` (`s202363970@kfupm.edu.sa`) were made by Hawra Alyousif (GitHub: `Hawraza`). Her Git email was mistyped at the start, so GitHub did not link them to her account; commits from this point on are linked.
+
 ## Design
 
 Figma prototype: https://www.figma.com/proto/iJKx4NI93wQk96RQJylJ7n/Anamil?node-id=139-384
