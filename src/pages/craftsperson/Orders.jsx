@@ -1,8 +1,7 @@
 import { useState } from "react";
 import Button from "../../components/Button";
 import Tag from "../../components/Tag";
-import Sidebar from "../../components/Sidebar";
-import { craftspersonLinks } from "./ProfileSetup";
+import CraftspersonLayout from "../../components/CraftspersonLayout";
 
 // AI Assistance: ChatGPT helped implement the Orders page,
 // including mock orders, status updates, validation,
@@ -53,8 +52,7 @@ export default function Orders() {
   }
 
   return (
-    <div className="md:flex">
-      <Sidebar title="CRAFTSPERSON" links={craftspersonLinks} />
+    <CraftspersonLayout>
 
       <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
         <div className="mx-auto max-w-4xl">
@@ -132,6 +130,6 @@ export default function Orders() {
           </div>
         </div>
       </main>
-    </div>
+    </CraftspersonLayout>
   );
 }

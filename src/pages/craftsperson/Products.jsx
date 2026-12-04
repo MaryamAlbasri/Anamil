@@ -2,8 +2,7 @@ import { useState } from "react";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Tag from "../../components/Tag";
-import Sidebar from "../../components/Sidebar";
-import { craftspersonLinks } from "./ProfileSetup";
+import CraftspersonLayout from "../../components/CraftspersonLayout";
 
 // AI Assistance: ChatGPT helped implement product management,
 // including form validation, photo previews, editing,
@@ -130,8 +129,7 @@ export default function Products() {
   }
 
   return (
-    <div className="md:flex">
-      <Sidebar title="CRAFTSPERSON" links={craftspersonLinks} />
+    <CraftspersonLayout>
 
       <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
         <div className="mx-auto max-w-4xl space-y-8">
@@ -230,6 +228,6 @@ export default function Products() {
           </section>
         </div>
       </main>
-    </div>
+    </CraftspersonLayout>
   );
 }
