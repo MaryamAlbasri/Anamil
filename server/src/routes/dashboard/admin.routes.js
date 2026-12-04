@@ -1,14 +1,14 @@
 import { Router } from "express";
+import { protect, requireRole } from "../../middleware/auth.js";
+import { adminStats } from "../../controllers/dashboard/admin.controller.js";
 
 // Owner: Maryam
-// Mounted at: /api/dashboard/admin  (protect + requireRole("admin"))
-// Planned endpoints:
-//   GET    /                (users, pending verifications, open reports,
-//                             bookings and orders this month)
+// Mounted at: /api/dashboard/admin  (logged in + admin)
+//   GET    /                (users, pending verifications, open reports, crafts,
+//                             bookings, orders and sales this month, latest reports)
 
 const router = Router();
 
-// Add routes here, e.g.:
-// router.get("/", handler);
+router.get("/", protect, requireRole("admin"), adminStats);
 
 export default router;

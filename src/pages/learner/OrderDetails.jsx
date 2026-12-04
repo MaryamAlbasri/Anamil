@@ -1,28 +1,41 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api } from "../../api/client";
+import { toPageOrder } from "./orderUtils";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
-const ORDERS_KEY = "anamil-orders";
 const orderSteps = ["New", "Preparing", "Ready", "Shipped", "Delivered"];
 
 function OrderDetails() {
-  const location = useLocation();
+  const { id } = useParams();
 
-  const [order] = useState(() => {
-    try {
-      const orderId = decodeURIComponent(location.pathname.split("/")[2] || "");
-      const savedOrders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      const orders = Array.isArray(savedOrders) ? savedOrders : [];
+  // Order from the API: GET /api/orders/:id
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-      if (orderId) return orders.find((item) => String(item.id) === orderId) || null;
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/orders/${encodeURIComponent(id)}`)
+      .then((data) => !cancelled && setOrder(toPageOrder(data)))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
-      const completedOrder = JSON.parse(sessionStorage.getItem("completedOrder") || "null");
-      return completedOrder || orders[orders.length - 1] || null;
-    } catch {
-      return null;
-    }
-  });
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <p className="min-h-[70vh] bg-cream p-16 text-center text-muted">Loading order...</p>
+        <Footer />
+      </>
+    );
+  }
 
   if (!order) {
     return (
@@ -31,7 +44,7 @@ function OrderDetails() {
         <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12">
           <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center">
             <h1 className="font-serif text-3xl italic text-ink">Order not found</h1>
-            <p className="mt-3 text-muted">We couldn't find this order.</p>
+            <p className="mt-3 text-muted">{error || "We couldn't find this order."}</p>
             <Link to="/browse" className="mt-6 inline-block rounded-full bg-clay px-6 py-3 font-medium text-white">
               Keep browsing
             </Link>
