@@ -3,6 +3,7 @@ import Sidebar from '../../components/Sidebar'
 import { api } from '../../api/client'
 
 export const adminLinks = [
+  { to: '/admin', label: 'Overview', end: true }, // end: only active on /admin itself
   { to: '/admin/verification', label: 'Verification' },
   { to: '/admin/reports', label: 'Reports' },
   { to: '/admin/crafts', label: 'Crafts' },

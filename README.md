@@ -17,7 +17,7 @@ This repository contains the **React front-end** (Phase 4) and the **Node.js + E
 - **Craftsperson dashboard**: profile setup, lessons, booking requests, products and orders
 - **Learner flow**: lesson booking, starter checklist, my bookings, cart and checkout
 - **Shared bookings**: learners and craftspeople see the same booking data, so a cancellation or an accepted request shows on both sides
-- **Admin panel**: verification requests, reported content and the crafts list
+- **Admin panel**: overview statistics, verification requests, reported content and the crafts list
 - Fully **responsive** for desktop and mobile
 
 ## Tech stack
@@ -124,7 +124,7 @@ All demo accounts use the password **`Anamil-demo-2026`** (created by `npm run s
 | My bookings | `/my-bookings` (details: `/my-bookings/4821`) |
 | Cart, checkout, confirmation | `/cart`, `/checkout/payment`, `/order-confirmation` |
 | Craftsperson dashboard | `/dashboard/profile`, `/dashboard/lessons`, `/dashboard/bookings`, `/dashboard/products`, `/dashboard/orders` |
-| Admin panel | `/admin/verification`, `/admin/reports`, `/admin/crafts` |
+| Admin panel | `/admin` (overview), `/admin/verification`, `/admin/reports`, `/admin/crafts` |
 
 **Try these:**
 - On a lesson page, pick a December date and time, then continue to payment to finish a booking.
@@ -337,7 +337,33 @@ Response `200 OK`:
 | Profile not waiting for verification | 409 | `This profile is not waiting for verification (status: approved)` |
 | Report already handled | 409 | `This report is already dismissed` |
 
-_Still to come: admin dashboard statistics._
+#### Admin dashboard
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/dashboard/admin` | Admin | Numbers for the admin **Overview** page (`/admin`) |
+
+All numbers are counted from the existing collections; nothing extra is stored.
+
+**Example response** `200 OK`:
+```json
+{
+  "success": true,
+  "data": {
+    "users": { "learners": 2, "craftspeople": 6, "admins": 1, "suspended": 0 },
+    "pendingVerifications": 1,
+    "openReports": 3,
+    "crafts": { "active": 13, "hidden": 0 },
+    "thisMonth": { "month": "2026-12", "bookings": 4, "orders": 3, "sales": 1155 },
+    "latestReports": [ { "id": "6751...", "targetType": "Product", "userName": "Khalid Alghamdi", "reason": "Price looks misleading" } ]
+  }
+}
+```
+`sales` is paid lessons plus paid orders this month, in SAR (cancelled and declined ones are not counted).
+
+| Situation | Status | Message |
+|-----------|--------|---------|
+| Not logged in / not an admin | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
 
 ### Auth and lessons (Walaa)
 _To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
