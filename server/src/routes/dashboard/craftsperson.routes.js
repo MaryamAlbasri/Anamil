@@ -1,14 +1,18 @@
 import { Router } from "express";
+import { protect, requireRole } from "../../middleware/auth.js";
+import { craftspersonStats, productInsights } from "../../controllers/dashboard/craftsperson.controller.js";
 
-// Owner: Walaa
-// Mounted at: /api/dashboard/craftsperson  (protect + requireRole("craftsperson"))
-// Planned endpoints:
-//   GET    /                (earnings, pending requests, upcoming lessons,
-//                             orders to prepare, low stock, rating)
+// Owner: Walaa (Overview stats built by Maryam with Walaa's agreement)
+// Mounted at: /api/dashboard/craftsperson  (logged in + craftsperson)
+//   GET    /                (earnings this month vs last month, orders to prepare,
+//                             pending requests, upcoming lessons, rating,
+//                             best sellers, low stock)
+//   GET    /products        (each product's sales, stock and demand, and the
+//                             lesson tools learners with upcoming bookings need)
 
 const router = Router();
 
-// Add routes here, e.g.:
-// router.get("/", handler);
+router.get("/", protect, requireRole("craftsperson"), craftspersonStats);
+router.get("/products", protect, requireRole("craftsperson"), productInsights);
 
 export default router;

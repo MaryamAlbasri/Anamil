@@ -1,8 +1,7 @@
 import { useState } from "react";
 import Button from "../../components/Button";
 import Tag from "../../components/Tag";
-import Sidebar from "../../components/Sidebar";
-import { craftspersonLinks } from "./ProfileSetup";
+import CraftspersonLayout from "../../components/CraftspersonLayout";
 import { useBookings } from "../../context/BookingContext.jsx";
 
 // AI Assistance: ChatGPT helped integrate BookingRequests
@@ -81,8 +80,7 @@ export default function BookingRequests() {
   }
 
   return (
-    <div className="md:flex">
-      <Sidebar title="CRAFTSPERSON" links={craftspersonLinks} />
+    <CraftspersonLayout>
 
       <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
         <div className="mx-auto max-w-4xl">
@@ -179,6 +177,6 @@ export default function BookingRequests() {
           )}
         </div>
       </main>
-    </div>
+    </CraftspersonLayout>
   );
 }
