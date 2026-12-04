@@ -6,6 +6,7 @@ import {
     useEffect,
 } from "react";
 import { bookings as initialBookings } from "../data/bookings";
+import { api } from "../api/client";
 
 // AI Assistance: ChatGPT helped implement shared booking state
 // using React Context and localStorage for the frontend prototype.
@@ -91,6 +92,18 @@ export function BookingProvider({ children }) {
         return true;
     }
 
+    // Phase 5: reloads bookings from the API (replaces the sample data).
+    // Not called anywhere yet. Once the booking endpoints exist:
+    //   learner pages:      await refreshBookings("/bookings/mine")
+    //   craftsperson pages: await refreshBookings("/booking-requests")
+    // Note: API ids are strings (e.g. "6750c1..."), so the Number(id)
+    // comparisons in this file need to change when switching to the API.
+    async function refreshBookings(path = "/bookings/mine") {
+        const data = await api.get(path);
+        if (Array.isArray(data)) setBookings(data);
+        return data;
+    }
+
     function getBookingById(id) {
         return bookings.find((booking) => booking.id === Number(id));
     }
@@ -101,6 +114,7 @@ export function BookingProvider({ children }) {
                 bookings,
                 updateBookingStatus,
                 getBookingById,
+                refreshBookings,
             }}
         >
             {children}
