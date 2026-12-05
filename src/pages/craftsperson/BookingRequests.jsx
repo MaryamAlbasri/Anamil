@@ -150,24 +150,81 @@ export default function BookingRequests() {
 
 
   function startDecline(id) {
-    const booking = bookings.find((item) => item.id === id);
+    const booking = apiBookings.find((item) => item._id === id);
     if (!booking || booking.status !== "Pending") return;
     setDecliningId(id);
     setDeclineReason("");
     setMessage("");
   }
 
-  function confirmDecline() {
-    const booking = bookings.find((item) => item.id === decliningId);
+
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped connect booking decline
+  // to the protected API with reason validation and UI updates.
+
+  async function confirmDecline() {
+    if (processingId !== null || decliningId === null) return;
+
+    const booking = apiBookings.find(
+        (item) => item._id === decliningId
+    );
+
     if (!booking || booking.status !== "Pending") {
+      setMessage("This booking cannot be declined.");
       setDecliningId(null);
       return;
     }
-    updateBookingStatus(decliningId, "Declined", declineReason);
-    setDecliningId(null);
-    setDeclineReason("");
-    setMessage("Booking declined. Refund and notification are simulated.");
+
+    const id = decliningId;
+    setProcessingId(id);
+    setMessage("");
+
+    try {
+      const token = sessionStorage.getItem("anamil_token");
+
+      if (!token) {
+        throw new Error("Please log in again.");
+      }
+
+      const apiUrl =
+          import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+      const response = await fetch(
+          `${apiUrl}/api/booking-requests/${id}/decline`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              reason: declineReason.trim(),
+            }),
+          }
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to decline booking. Please try again.");
+      }
+
+      const data = await response.json();
+
+      setApiBookings((previous) =>
+          previous.map((item) =>
+              item._id === id ? data.booking : item
+          )
+      );
+
+      setDecliningId(null);
+      setDeclineReason("");
+      setMessage("Booking declined successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setProcessingId(null);
+    }
   }
+
 
   function markCompleted(id) {
     const booking = bookings.find((item) => item.id === id);
@@ -270,7 +327,15 @@ export default function BookingRequests() {
                     >
                       {processingId === booking.id ? "Accepting..." : "Accept"}
                     </Button>
-                    <Button disabled variant="secondary" onClick={() => startDecline(booking.id)}>Decline</Button>                  </div>
+
+                    <Button
+                        disabled={processingId !== null}
+                        variant="secondary"
+                        onClick={() => startDecline(booking.id)}
+                    >
+                      Decline
+                    </Button>
+                  </div>
                 )}
 
                 {booking.status === "Confirmed" && hasLessonDatePassed(booking.date) && (
@@ -297,8 +362,13 @@ export default function BookingRequests() {
                   className="anamil-input"
                 />
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <Button type="button" onClick={confirmDecline}>Confirm Decline</Button>
                   <Button
+                      type="button"
+                      disabled={processingId !== null}
+                      onClick={confirmDecline}
+                  >
+                    {processingId !== null ? "Declining..." : "Confirm Decline"}
+                  </Button>                  <Button
                     type="button"
                     variant="secondary"
                     onClick={() => {
