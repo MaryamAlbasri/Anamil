@@ -473,6 +473,126 @@ Password reset email delivery requires SMTP configuration.
 - Secrets are stored in environment variables, not Git.
 - ChatGPT assisted with implementation and documentation.
 
+
+### Lessons Management API (Walaa)
+
+These endpoints allow authenticated craftspeople to manage
+their own lessons. Ownership checks prevent one craftsperson
+from modifying another craftsperson's lessons.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /api/lessons/mine | Craftsperson | List the current craftsperson's lessons |
+| POST | /api/lessons | Craftsperson | Create a new lesson |
+| PATCH | /api/lessons/:id | Lesson owner | Update permitted lesson fields |
+| DELETE | /api/lessons/:id | Lesson owner | Soft-delete a lesson (isActive = false) |
+| GET | /api/lessons/:id/stats | Lesson owner | View booking counts and earnings |
+
+#### Create lesson example
+
+POST /api/lessons
+
+Authorization: Bearer <JWT_TOKEN>
+
+Request:
+{
+"craft": "<CRAFT_OBJECT_ID>",
+"title": "Beginner Pottery Workshop",
+"description": "Learn basic pottery techniques.",
+"level": "Beginner",
+"duration": "2 hours",
+"price": 150,
+"maxLearners": 6,
+"location": "Dammam",
+"slots": [
+{
+"date": "2026-12-19",
+"time": "4:00 - 6:00 PM",
+"seatsLeft": 6
+}
+]
+}
+
+#### Update lesson example
+
+PATCH /api/lessons/<LESSON_ID>
+
+Request:
+{
+"title": "Introduction to Pottery",
+"price": 175
+}
+
+Only permitted fields can be updated.
+The craftsperson must own the lesson.
+
+#### Delete lesson
+
+DELETE /api/lessons/<LESSON_ID>
+
+Deletion is implemented as a soft delete to preserve
+booking history.
+
+#### Lesson statistics
+
+GET /api/lessons/<LESSON_ID>/stats
+
+Statistics include active bookings, completed bookings,
+and earnings from completed, paid bookings.
+
+### Booking Requests API (Walaa)
+
+Craftspeople can view incoming bookings and manage their
+status through protected endpoints.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /api/booking-requests | Craftsperson | View incoming bookings |
+| GET | /api/booking-requests?status=Pending | Craftsperson | Filter bookings by status |
+| PATCH | /api/booking-requests/:id/accept | Booking owner | Pending → Confirmed |
+| PATCH | /api/booking-requests/:id/decline | Booking owner | Pending → Declined |
+| PATCH | /api/booking-requests/:id/complete | Booking owner | Confirmed → Completed |
+
+#### Accept booking
+
+PATCH /api/booking-requests/<BOOKING_ID>/accept
+
+Authorization: Bearer <JWT_TOKEN>
+
+Accepts a pending booking belonging to the current craftsperson.
+
+#### Decline booking
+
+PATCH /api/booking-requests/<BOOKING_ID>/decline
+
+Request:
+{
+"reason": "The workshop is unavailable on this date."
+}
+
+The reason is optional and limited to 500 characters.
+
+#### Complete booking
+
+PATCH /api/booking-requests/<BOOKING_ID>/complete
+
+Marks a confirmed booking as completed.
+
+#### Access control and validation
+
+- JWT authentication is required.
+- Only craftspeople can access management endpoints.
+- Craftsperson ownership is checked in database queries.
+- Invalid MongoDB IDs return HTTP 400.
+- Missing bookings or lessons return HTTP 404.
+- Status transitions are validated before updates.
+- ChatGPT assisted with implementation and documentation.
+
+Note: Endpoint functionality and response consistency must
+be verified through integration tests before final submission.
+
+
+
 ### Bookings and shop (Hawra)
 All routes below except the public ones need a logged-in user (see Authentication). Payments are simulated: no real money moves.
 
