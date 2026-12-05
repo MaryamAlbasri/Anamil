@@ -1,4 +1,11 @@
 import { Router } from "express";
+// Owner: Walaa
+// AI Assistance: ChatGPT helped prepare the dependencies
+// for authenticated lesson management.
+import mongoose from "mongoose";
+import Lesson from "../models/Lesson.js";
+import Craft from "../models/Craft.js";
+import { protect, requireRole } from "../middleware/auth.js";
 
 // Owner: Walaa
 // Mounted at: /api/lessons  (mounted BEFORE lessonDetails.routes.js)
