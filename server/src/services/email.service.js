@@ -11,7 +11,7 @@ export async function sendPasswordResetEmail(email, resetToken) {
         SMTP_USER,
         SMTP_PASSWORD,
         SMTP_FROM,
-        FRONTEND_URL,
+        CLIENT_URL,
     } = process.env;
 
     if (
