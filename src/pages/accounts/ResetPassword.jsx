@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Navbar from "../../components/Navbar";
@@ -9,29 +9,11 @@ import Footer from "../../components/Footer";
 // page with email validation and a simulated reset request.
 
 export default function ResetPassword() {
-// Owner: Walaa
-// AI Assistance: ChatGPT helped read the password reset token
-// from the URL to distinguish reset requests from password changes.
-  const [searchParams] = useSearchParams();
-  const resetToken = searchParams.get("token");
-
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-// Owner: Walaa
-// AI Assistance: ChatGPT helped prepare the password reset form state.
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [resetSuccess, setResetSuccess] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-
-  // Owner: Walaa
-  // AI Assistance: ChatGPT helped connect password reset
-  // email requests to the real backend with error handling.
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const cleanedEmail = email.trim();
@@ -43,84 +25,8 @@ export default function ResetPassword() {
     }
 
     setError("");
-    setIsSubmitting(true);
-
-    try {
-      const response = await fetch(
-          `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/auth/forgot-password`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: cleanedEmail }),
-          }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to send reset link. Please try again.");
-      }
-
-      setSubmitted(true);
-    } catch (error) {
-      setError(error.message);
-      setSubmitted(false);
-    } finally {
-      setIsSubmitting(false);
-    }
+    setSubmitted(true);
   }
-
-
-
-
-  // Owner: Walaa
-  // AI Assistance: ChatGPT helped connect the password reset
-  // form to the backend API with loading and error handling.
-  async function handlePasswordReset(event) {
-    event.preventDefault();
-
-    if (newPassword.length < 8) {
-      setPasswordError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordError("Passwords do not match.");
-      return;
-    }
-
-    setPasswordError("");
-    setIsSubmitting(true);
-
-    try {
-      const response = await fetch(
-          `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/auth/reset-password`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              token: resetToken,
-              newPassword,
-            }),
-          }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-            response.status === 400
-                ? "This reset link is invalid or expired. Request a new link."
-                : "Unable to reset password. Please try again."
-        );
-      }
-
-      setNewPassword("");
-      setConfirmPassword("");
-      setResetSuccess(true);
-    } catch (error) {
-      setPasswordError(error.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
 
   return (
     <>
@@ -134,66 +40,12 @@ export default function ResetPassword() {
             Enter your email to request a password reset link.
           </p>
 
-
-          {resetToken && resetSuccess ? (
-              <div role="status" className="text-center">
-                <h2 className="mb-3 text-xl font-semibold">
-                  Password changed successfully!
-                </h2>
-                <Link to="/login" className="font-medium text-clay underline">
-                  Log in with your new password
-                </Link>
-              </div>
-          ) : resetToken ? (
-
-              <form onSubmit={handlePasswordReset} className="space-y-5">
-                {/* AI Assistance: ChatGPT helped build the new password form. */}
-                <p className="text-center text-sm text-muted">
-                  Enter your new password below.
-                </p>
-
-                <Input
-                    label="New Password"
-                    name="newPassword"
-                    type="password"
-                    value={newPassword}
-                    onChange={(event) => {
-                      setNewPassword(event.target.value);
-                      setPasswordError("");
-                    }}
-                    required
-                />
-
-                <Input
-                    label="Confirm Password"
-                    name="confirmPassword"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(event) => {
-                      setConfirmPassword(event.target.value);
-                      setPasswordError("");
-                    }}
-                    required
-                />
-
-                {passwordError && (
-                    <p role="alert" className="text-sm text-red-600">
-                      {passwordError}
-                    </p>
-                )}
-
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting ? "Resetting..." : "Reset Password"}
-                </Button>
-
-              </form>
-          ) : submitted ? (
-
+          {submitted ? (
             <div role="status" className="text-center">
               <h2 className="mb-3 text-xl font-semibold">Check your email</h2>
               <p className="mb-6 text-sm text-muted">
-                If an account exists for this email, a password reset link will be sent.
-                The link expires in 15 minutes.
+                This is a demo. In the complete application, a password reset link would be sent if
+                an account exists for this email. The link would be valid for 30 minutes.
               </p>
               <Link to="/login" className="font-medium text-clay underline">
                 Back to Login
