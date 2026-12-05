@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
@@ -123,7 +122,6 @@ router.post("/login", async (req, res, next) => {
             email: email.trim().toLowerCase(),
         }).select("+password");
 
-
         if (!user || !(await user.matchPassword(password))) {
             return res.status(401).json({
                 success: false,
@@ -190,8 +188,8 @@ router.get("/me", protect, async (req, res, next) => {
         }
 
         // Owner: Walaa
-// AI Assistance: ChatGPT helped standardize the current-user
-// response to match Anamil's shared API contract.
+        // AI Assistance: ChatGPT helped standardize the current-user
+        // response to match Anamil's shared API contract.
         return res.status(200).json({
             success: true,
             data: {
@@ -204,7 +202,6 @@ router.get("/me", protect, async (req, res, next) => {
                 status: user.status,
             },
         });
-
     } catch (error) {
         next(error);
     }
@@ -213,6 +210,8 @@ router.get("/me", protect, async (req, res, next) => {
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement secure password reset
 // token generation, hashing, expiry, and generic API responses.
+// Claude-assisted: added the "success" flag to the forgot-password and
+// reset-password responses to match the shared API envelope.
 
 // POST /api/auth/forgot-password
 router.post("/forgot-password", async (req, res, next) => {
@@ -221,6 +220,7 @@ router.post("/forgot-password", async (req, res, next) => {
 
         if (typeof email !== "string" || !email.trim()) {
             return res.status(400).json({
+                success: false,
                 message: "A valid email is required.",
             });
         }
@@ -242,11 +242,8 @@ router.post("/forgot-password", async (req, res, next) => {
 
             // Owner: Walaa
             // AI Assistance: ChatGPT helped integrate the password reset
-            // email service with the forgot-password API.
-
-            // Owner: Walaa
-            // AI Assistance: ChatGPT helped handle SMTP failures
-            // without exposing account existence or reset tokens.
+            // email service and handle SMTP failures without exposing
+            // account existence or reset tokens.
             try {
                 await sendPasswordResetEmail(user.email, resetToken);
             } catch {
@@ -257,6 +254,7 @@ router.post("/forgot-password", async (req, res, next) => {
         }
 
         return res.status(200).json({
+            success: true,
             message: "If the email is registered, password reset instructions will be sent.",
         });
     } catch (error) {
@@ -280,6 +278,7 @@ router.post("/reset-password", async (req, res, next) => {
             newPassword.length < 8
         ) {
             return res.status(400).json({
+                success: false,
                 message: "A valid reset token and password (8+ characters) are required.",
             });
         }
@@ -297,6 +296,7 @@ router.post("/reset-password", async (req, res, next) => {
 
         if (!user || user.status !== "active") {
             return res.status(400).json({
+                success: false,
                 message: "Invalid or expired reset token.",
             });
         }
@@ -309,6 +309,7 @@ router.post("/reset-password", async (req, res, next) => {
         await user.save();
 
         return res.status(200).json({
+            success: true,
             message: "Password reset successfully. Please log in.",
         });
     } catch (error) {
