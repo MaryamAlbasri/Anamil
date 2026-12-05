@@ -43,10 +43,11 @@ export default function ResetPassword() {
   }
 
 
+
   // Owner: Walaa
-  // AI Assistance: ChatGPT helped implement reset password
-  // form validation before connecting it to the backend.
-  function handlePasswordReset(event) {
+  // AI Assistance: ChatGPT helped connect the password reset
+  // form to the backend API with loading and error handling.
+  async function handlePasswordReset(event) {
     event.preventDefault();
 
     if (newPassword.length < 8) {
@@ -60,7 +61,37 @@ export default function ResetPassword() {
     }
 
     setPasswordError("");
-    // Next step: send the token and new password to the backend.
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(
+          `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/auth/reset-password`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token: resetToken,
+              newPassword,
+            }),
+          }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+            response.status === 400
+                ? "This reset link is invalid or expired. Request a new link."
+                : "Unable to reset password. Please try again."
+        );
+      }
+
+      setNewPassword("");
+      setConfirmPassword("");
+      setResetSuccess(true);
+    } catch (error) {
+      setPasswordError(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
 
@@ -77,7 +108,17 @@ export default function ResetPassword() {
           </p>
 
 
-          {resetToken ? (
+          {resetToken && resetSuccess ? (
+              <div role="status" className="text-center">
+                <h2 className="mb-3 text-xl font-semibold">
+                  Password changed successfully!
+                </h2>
+                <Link to="/login" className="font-medium text-clay underline">
+                  Log in with your new password
+                </Link>
+              </div>
+          ) : resetToken ? (
+
               <form onSubmit={handlePasswordReset} className="space-y-5">
                 {/* AI Assistance: ChatGPT helped build the new password form. */}
                 <p className="text-center text-sm text-muted">
@@ -114,9 +155,10 @@ export default function ResetPassword() {
                     </p>
                 )}
 
-                <Button type="submit" className="w-full">
-                  Reset Password
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? "Resetting..." : "Reset Password"}
                 </Button>
+
               </form>
           ) : submitted ? (
 
