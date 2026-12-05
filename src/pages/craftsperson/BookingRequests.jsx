@@ -88,16 +88,66 @@ export default function BookingRequests() {
   const [decliningId, setDecliningId] = useState(null);
   const [declineReason, setDeclineReason] = useState("");
   const [message, setMessage] = useState("");
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped manage booking acceptance loading states.
+  const [processingId, setProcessingId] = useState(null);
 
-  function acceptBooking(id) {
-    const booking = bookings.find((item) => item.id === id);
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped connect booking acceptance
+  // to the protected API and update the UI after success.
+
+  async function acceptBooking(id) {
+    if (processingId !== null) return;
+
+    const booking = apiBookings.find((item) => item._id === id);
+
     if (!booking || booking.status !== "Pending") {
       setMessage("This booking cannot be accepted.");
       return;
     }
-    updateBookingStatus(id, "Confirmed");
-    setMessage("Booking confirmed successfully (demo).");
+
+    setProcessingId(id);
+    setMessage("");
+
+    try {
+      const token = sessionStorage.getItem("anamil_token");
+
+      if (!token) {
+        throw new Error("Please log in again.");
+      }
+
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+      const response = await fetch(
+          `${apiUrl}/api/booking-requests/${id}/accept`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to accept booking. Please try again.");
+      }
+
+      const data = await response.json();
+
+      setApiBookings((previous) =>
+          previous.map((item) =>
+              item._id === id ? data.booking : item
+          )
+      );
+
+      setMessage("Booking accepted successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setProcessingId(null);
+    }
   }
+
 
   function startDecline(id) {
     const booking = bookings.find((item) => item.id === id);
@@ -214,7 +264,12 @@ export default function BookingRequests() {
 
                 {booking.status === "Pending" && (
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <Button disabled onClick={() => acceptBooking(booking.id)}>Accept</Button>
+                    <Button
+                        disabled={processingId !== null}
+                        onClick={() => acceptBooking(booking.id)}
+                    >
+                      {processingId === booking.id ? "Accepting..." : "Accept"}
+                    </Button>
                     <Button disabled variant="secondary" onClick={() => startDecline(booking.id)}>Decline</Button>                  </div>
                 )}
 
