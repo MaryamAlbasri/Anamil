@@ -59,6 +59,15 @@ function BookingSuccess() {
             </div>
           </div>
 
+          {lesson.toolsCount > 0 && (
+            <div className="mb-6 rounded-2xl border border-blush bg-white p-4 text-left text-sm">
+              <p className="font-medium text-ink">Don't forget your tools</p>
+              <p className="mt-1 text-muted">
+                {lesson.toolsCount} item{lesson.toolsCount > 1 ? "s" : ""} for this lesson {lesson.toolsCount > 1 ? "are" : "is"} in the shop · {lesson.toolsTotal} SAR. Order {lesson.toolsCount > 1 ? "them" : "it"} now so {lesson.toolsCount > 1 ? "they arrive" : "it arrives"} before your lesson.
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
               to="/my-bookings"
@@ -70,7 +79,7 @@ function BookingSuccess() {
               to={`/lessons/${lesson.id}/checklist`}
               className="flex-1 rounded-full border border-ink py-3 text-sm font-medium text-ink hover:bg-cream"
             >
-              See what to buy
+              {lesson.toolsCount > 0 ? `Get your tools · ${lesson.toolsTotal} SAR` : "See what to bring"}
             </Link>
           </div>
 
