@@ -365,8 +365,113 @@ All numbers are counted from the existing collections; nothing extra is stored.
 |-----------|--------|---------|
 | Not logged in / not an admin | 401 / 403 | `Not logged in` / `You do not have permission to do this` |
 
-### Auth and lessons (Walaa)
-_To be completed: register, login, password reset, me, lessons CRUD and stats, booking requests, craftsperson dashboard. Each endpoint with an example request and response._
+
+### Authentication API (Walaa)
+
+The authentication endpoints handle user registration, login,
+JWT authentication, current-user information, and password reset.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /api/auth/register | Public | Create a learner or craftsperson account |
+| POST | /api/auth/login | Public | Verify credentials and return a JWT |
+| GET | /api/auth/me | Authenticated | Retrieve the current user's profile |
+| POST | /api/auth/forgot-password | Public | Request a password reset email |
+| POST | /api/auth/reset-password | Public, reset token required | Set a new password |
+
+#### Registration example
+
+POST /api/auth/register
+
+Request:
+```json
+{
+  "name": "Example User",
+  "email": "example@example.com",
+  "password": "Example12345",
+  "phone": "0500000000",
+  "city": "Dammam",
+  "role": "learner"
+}
+```
+
+Success: 201 Created, returning the user profile without
+the password.
+
+#### Login example
+
+POST /api/auth/login
+
+Request:
+```json
+{
+  "email": "example@example.com",
+  "password": "Example12345"
+}
+```
+
+Success response:
+```json
+{
+  "success": true,
+  "data": {
+    "token": "<JWT_TOKEN>",
+    "user": {
+      "id": "<USER_ID>",
+      "name": "Example User",
+      "email": "example@example.com",
+      "role": "learner",
+      "status": "active"
+    }
+  }
+}
+```
+
+#### Protected requests
+
+Send the JWT using the Authorization header:
+
+Authorization: Bearer <JWT_TOKEN>
+
+JWT authentication is required for protected endpoints.
+Development-only test headers are disabled in production.
+
+#### Password reset
+
+POST /api/auth/forgot-password
+
+Request:
+```json
+{
+  "email": "example@example.com"
+}
+```
+
+A generic response is returned regardless of whether the
+account exists. If registered, a reset email is attempted
+using the configured SMTP service.
+
+POST /api/auth/reset-password
+
+Request:
+```json
+{
+  "token": "<RESET_TOKEN>",
+  "newPassword": "NewExample12345"
+}
+```
+
+Reset tokens expire and must not be shared or logged.
+Password reset email delivery requires SMTP configuration.
+
+#### Security
+
+- Passwords are hashed using bcrypt.
+- JWTs are verified on protected routes.
+- Access is restricted by user role and resource ownership.
+- Inactive or suspended users cannot authenticate.
+- Secrets are stored in environment variables, not Git.
+- ChatGPT assisted with implementation and documentation.
 
 ### Bookings and shop (Hawra)
 All routes below except the public ones need a logged-in user (see Authentication). Payments are simulated: no real money moves.
