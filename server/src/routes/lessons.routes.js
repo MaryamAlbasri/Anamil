@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import Lesson from "../models/Lesson.js";
 import Craft from "../models/Craft.js";
 import { protect, requireRole } from "../middleware/auth.js";
+import Booking from "../models/Booking.js";
 
 // Owner: Walaa
 // Mounted at: /api/lessons  (mounted BEFORE lessonDetails.routes.js)
@@ -258,5 +259,69 @@ router.delete("/:id", protect, requireRole("craftsperson"), async (req, res, nex
         next(error);
     }
 });
+
+
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement lesson statistics
+// using booking statuses, payment status, and owner verification.
+
+// GET /api/lessons/:id/stats
+router.get("/:id/stats", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid lesson ID.",
+            });
+        }
+
+        // Only the lesson owner can view its statistics.
+        const lesson = await Lesson.findOne({
+            _id: id,
+            craftsperson: req.user.id,
+        });
+
+        if (!lesson) {
+            return res.status(404).json({
+                message: "Lesson not found.",
+            });
+        }
+
+        const [activeBookings, completedBookings, paidBookings] = await Promise.all([
+            Booking.countDocuments({
+                lesson: id,
+                status: { $in: ["Pending", "Confirmed"] },
+            }),
+            Booking.countDocuments({
+                lesson: id,
+                status: "Completed",
+            }),
+            Booking.find({
+                lesson: id,
+                status: "Completed",
+                paymentStatus: "paid",
+            }).select("price"),
+        ]);
+
+        const earnings = paidBookings.reduce(
+            (total, booking) => total + booking.price,
+            0
+        );
+
+        return res.status(200).json({
+            lessonId: lesson._id.toString(),
+            stats: {
+                activeBookings,
+                completedBookings,
+                earnings,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 
 export default router;
