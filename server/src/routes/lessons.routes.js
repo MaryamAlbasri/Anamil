@@ -1,11 +1,4 @@
 import { Router } from "express";
-// Owner: Walaa
-// AI Assistance: ChatGPT helped prepare the dependencies
-// for authenticated lesson management.
-import mongoose from "mongoose";
-import Lesson from "../models/Lesson.js";
-import Craft from "../models/Craft.js";
-import { protect, requireRole } from "../middleware/auth.js";
 
 // Owner: Walaa
 // Mounted at: /api/lessons  (mounted BEFORE lessonDetails.routes.js)
@@ -20,79 +13,5 @@ const router = Router();
 
 // Add routes here, e.g.:
 // router.get("/", handler);
-
-// Owner: Walaa
-// AI Assistance: ChatGPT helped implement the Create Lesson API
-// with JWT authentication, role checks, and input validation.
-
-// POST /api/lessons
-router.post("/", protect, requireRole("craftsperson"), async (req, res, next) => {
-    try {
-        const { craft, title, duration, price, ...optionalFields } = req.body ?? {};
-
-        // Validate required fields
-        if (
-            typeof craft !== "string" ||
-            !mongoose.isValidObjectId(craft) ||
-            typeof title !== "string" ||
-            !title.trim() ||
-            typeof duration !== "string" ||
-            !duration.trim() ||
-            typeof price !== "number" ||
-            !Number.isFinite(price) ||
-            price < 1
-        ) {
-            return res.status(400).json({
-                message: "Valid craft, title, duration, and price are required.",
-            });
-        }
-
-        // Check that the selected craft exists
-        const existingCraft = await Craft.findById(craft);
-
-        if (!existingCraft) {
-            return res.status(404).json({
-                message: "Craft not found.",
-            });
-        }
-
-        // Only allow editable lesson fields from the request
-        const allowedFields = [
-            "description", "level", "maxLearners",
-            "location", "image", "slots", "checklist"
-        ];
-
-        const lessonData = {};
-
-        for (const field of allowedFields) {
-            if (Object.prototype.hasOwnProperty.call(optionalFields, field)) {
-                lessonData[field] = optionalFields[field];
-            }
-        }
-
-        // The logged-in user is always the lesson owner
-        const lesson = await Lesson.create({
-            ...lessonData,
-            craftsperson: req.user.id,
-            craft,
-            title: title.trim(),
-            duration: duration.trim(),
-            price,
-        });
-
-        return res.status(201).json({
-            message: "Lesson created successfully.",
-            lesson,
-        });
-    } catch (error) {
-        if (error.name === "ValidationError" || error.name === "CastError") {
-            return res.status(400).json({
-                message: "Invalid lesson data.",
-            });
-        }
-
-        next(error);
-    }
-});
 
 export default router;
