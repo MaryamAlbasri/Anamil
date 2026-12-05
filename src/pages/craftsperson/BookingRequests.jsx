@@ -3,6 +3,10 @@ import Button from "../../components/Button";
 import Tag from "../../components/Tag";
 import CraftspersonLayout from "../../components/CraftspersonLayout";
 import { useBookings } from "../../context/BookingContext.jsx";
+// Owner: Walaa
+// AI Assistance: ChatGPT helped integrate shared JWT token handling.
+import { getToken } from "../../api/client";
+
 
 // AI Assistance: ChatGPT helped integrate BookingRequests
 // with shared booking data, status updates, and validations.
@@ -47,7 +51,7 @@ export default function BookingRequests() {
 
     async function fetchBookingRequests() {
       try {
-        const token = sessionStorage.getItem("anamil_token");
+        const token = getToken();
 
         if (!token) {
           throw new Error("Please log in to view your booking requests.");
@@ -110,7 +114,7 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = sessionStorage.getItem("anamil_token");
+      const token = getToken();
 
       if (!token) {
         throw new Error("Please log in again.");
@@ -180,7 +184,7 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = sessionStorage.getItem("anamil_token");
+      const token = getToken();
 
       if (!token) {
         throw new Error("Please log in again.");
@@ -249,7 +253,7 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = sessionStorage.getItem("anamil_token");
+      const token = getToken();
 
       if (!token) {
         throw new Error("Please log in again.");
