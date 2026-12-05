@@ -4,6 +4,7 @@ import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Card from "../../components/Card";
+import { itemStatus, shopSummary, statusTone } from "./checklistUtils";
 
 // Shown while the lesson is loading or when it cannot be loaded.
 function LessonMessage({ title, text }) {
@@ -74,7 +75,8 @@ function LessonDetails() {
   const craftspersonName = lesson.craftsperson?.name || "";
   const availableDates = [...new Set(slots.map((slot) => slot.date))];
   const slotsForSelectedDate = slots.filter((slot) => slot.date === selectedDate);
-  const bringItems = (lesson.checklist || []).slice(0, 4);
+  const bringItems = lesson.checklist || [];
+  const tools = shopSummary(bringItems);
 
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -105,6 +107,8 @@ function LessonDetails() {
           location: lesson.location,
           price: lesson.price,
           image: lesson.image || "/images/pottery.png",
+          toolsCount: tools.count,
+          toolsTotal: tools.total,
         },
       })
     );
@@ -151,23 +155,30 @@ function LessonDetails() {
               <div className="mt-6">
                 <h2 className="mb-2 text-lg font-medium text-ink">What to bring</h2>
                 {bringItems.length > 0 ? (
-                  <ul className="list-inside list-disc space-y-1 text-muted">
-                    {bringItems.map((item) => (
-                      <li key={item.id || item.name}>
-                        {item.name}
-                        {item.provided ? " (provided)" : ""}
-                      </li>
-                    ))}
+                  <ul className="space-y-2">
+                    {bringItems.map((item) => {
+                      const status = itemStatus(item);
+                      return (
+                        <li key={item._id || item.id || item.name} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-ink">{item.name}</span>
+                          <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusTone[status.tone]}`}>
+                            {status.label}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="text-muted">Nothing special. Just come ready to learn.</p>
                 )}
-                <Link
-                  to={`/lessons/${lesson.id}/checklist`}
-                  className="mt-3 inline-block text-sm font-medium text-clay"
-                >
-                  See full starter list →
-                </Link>
+                {bringItems.length > 0 && (
+                  <Link
+                    to={`/lessons/${lesson.id}/checklist`}
+                    className="mt-4 inline-block rounded-full bg-clay px-5 py-3 text-sm font-medium text-white hover:opacity-90"
+                  >
+                    {tools.count > 0 ? `Get your tools · ${tools.total} SAR →` : "See your starter list →"}
+                  </Link>
+                )}
               </div>
             </div>
 
