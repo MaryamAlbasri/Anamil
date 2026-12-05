@@ -226,15 +226,68 @@ export default function BookingRequests() {
   }
 
 
-  function markCompleted(id) {
-    const booking = bookings.find((item) => item.id === id);
-    if (!booking || booking.status !== "Confirmed" || !hasLessonDatePassed(booking.date)) {
+
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped connect booking completion
+  // to the protected API with ownership, date, and loading checks.
+
+  async function markCompleted(id) {
+    if (processingId !== null) return;
+
+    const booking = apiBookings.find((item) => item._id === id);
+
+    if (
+        !booking ||
+        booking.status !== "Confirmed" ||
+        !hasLessonDatePassed(booking.slot?.date)
+    ) {
       setMessage("This lesson cannot be completed yet.");
       return;
     }
-    updateBookingStatus(id, "Completed");
-    setMessage("Lesson marked as completed (demo).");
+
+    setProcessingId(id);
+    setMessage("");
+
+    try {
+      const token = sessionStorage.getItem("anamil_token");
+
+      if (!token) {
+        throw new Error("Please log in again.");
+      }
+
+      const apiUrl =
+          import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+      const response = await fetch(
+          `${apiUrl}/api/booking-requests/${id}/complete`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to complete booking. Please try again.");
+      }
+
+      const data = await response.json();
+
+      setApiBookings((previous) =>
+          previous.map((item) =>
+              item._id === id ? data.booking : item
+          )
+      );
+
+      setMessage("Lesson marked as completed successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setProcessingId(null);
+    }
   }
+
 
 
   // Owner: Walaa
@@ -339,10 +392,17 @@ export default function BookingRequests() {
                 )}
 
                 {booking.status === "Confirmed" && hasLessonDatePassed(booking.date) && (
-                  <div className="mt-5">
-                    <Button disabled onClick={() => markCompleted(booking.id)}>Mark as Completed</Button>
-                  </div>
+                      <div className="mt-5">
+                        <Button
+                            disabled={processingId !== null}
+                            onClick={() => markCompleted(booking.id)}
+                        >
+                          {processingId === booking.id ? "Completing..." : "Mark as Completed"}
+                        </Button>
+                      </div>
                 )}
+
+
               </article>
             ))}
           </section>
