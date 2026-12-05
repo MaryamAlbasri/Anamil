@@ -129,6 +129,27 @@ export default function BookingRequests() {
     setMessage("Lesson marked as completed (demo).");
   }
 
+
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped map MongoDB booking data
+  // into the existing Booking Requests UI format.
+  const displayedBookings = apiBookings.map((booking) => ({
+    id: booking._id,
+    learnerId: booking.learner?._id ?? "N/A",
+    lesson: booking.lesson?.title ?? "N/A",
+    craftsperson: "You",
+    date: booking.slot?.date ?? "",
+    time: booking.slot?.time ?? "",
+    location: booking.lesson?.location ?? "N/A",
+    price: booking.price,
+    paymentStatus: booking.paymentStatus,
+    status: booking.status,
+    note: booking.note,
+    declineReason: booking.declineReason,
+  }));
+
+
+
   return (
     <CraftspersonLayout>
 
@@ -157,19 +178,18 @@ export default function BookingRequests() {
               <div key={status} className="rounded-xl bg-white p-5 shadow-sm">
                 <p className="text-sm text-muted">{status}</p>
                 <p className="mt-2 text-3xl font-semibold">
-                  {bookings.filter((booking) => booking.status === status).length}
+                  {displayedBookings.filter((booking) => booking.status === status).length}
                 </p>
               </div>
             ))}
           </div>
 
           <section className="space-y-4">
-            {bookings.length === 0 && (
-              <p className="rounded-xl bg-white p-6 text-muted">No booking requests found.</p>
+            {!loadingBookings && !bookingError && displayedBookings.length === 0 && (
+                <p className="rounded-xl bg-white p-6 text-muted">No booking requests found.</p>
             )}
 
-            {bookings.map((booking) => (
-              <article key={booking.id} className="rounded-2xl bg-white p-6 shadow-sm">
+            {displayedBookings.map((booking) => (              <article key={booking.id} className="rounded-2xl bg-white p-6 shadow-sm">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-semibold">Booking #{booking.id}</h2>
@@ -194,14 +214,13 @@ export default function BookingRequests() {
 
                 {booking.status === "Pending" && (
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <Button onClick={() => acceptBooking(booking.id)}>Accept</Button>
-                    <Button variant="secondary" onClick={() => startDecline(booking.id)}>Decline</Button>
-                  </div>
+                    <Button disabled onClick={() => acceptBooking(booking.id)}>Accept</Button>
+                    <Button disabled variant="secondary" onClick={() => startDecline(booking.id)}>Decline</Button>                  </div>
                 )}
 
                 {booking.status === "Confirmed" && hasLessonDatePassed(booking.date) && (
                   <div className="mt-5">
-                    <Button onClick={() => markCompleted(booking.id)}>Mark as Completed</Button>
+                    <Button disabled onClick={() => markCompleted(booking.id)}>Mark as Completed</Button>
                   </div>
                 )}
               </article>
