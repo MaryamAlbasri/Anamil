@@ -42,6 +42,28 @@ export default function ResetPassword() {
     setSubmitted(true);
   }
 
+
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped implement reset password
+  // form validation before connecting it to the backend.
+  function handlePasswordReset(event) {
+    event.preventDefault();
+
+    if (newPassword.length < 8) {
+      setPasswordError("Password must be at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      return;
+    }
+
+    setPasswordError("");
+    // Next step: send the token and new password to the backend.
+  }
+
+
   return (
     <>
       <Navbar />
@@ -54,7 +76,50 @@ export default function ResetPassword() {
             Enter your email to request a password reset link.
           </p>
 
-          {submitted ? (
+
+          {resetToken ? (
+              <form onSubmit={handlePasswordReset} className="space-y-5">
+                {/* AI Assistance: ChatGPT helped build the new password form. */}
+                <p className="text-center text-sm text-muted">
+                  Enter your new password below.
+                </p>
+
+                <Input
+                    label="New Password"
+                    name="newPassword"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => {
+                      setNewPassword(event.target.value);
+                      setPasswordError("");
+                    }}
+                    required
+                />
+
+                <Input
+                    label="Confirm Password"
+                    name="confirmPassword"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setPasswordError("");
+                    }}
+                    required
+                />
+
+                {passwordError && (
+                    <p role="alert" className="text-sm text-red-600">
+                      {passwordError}
+                    </p>
+                )}
+
+                <Button type="submit" className="w-full">
+                  Reset Password
+                </Button>
+              </form>
+          ) : submitted ? (
+
             <div role="status" className="text-center">
               <h2 className="mb-3 text-xl font-semibold">Check your email</h2>
               <p className="mb-6 text-sm text-muted">
