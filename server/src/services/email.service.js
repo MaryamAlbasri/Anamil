@@ -20,7 +20,7 @@ export async function sendPasswordResetEmail(email, resetToken) {
         !SMTP_USER ||
         !SMTP_PASSWORD ||
         !SMTP_FROM ||
-        !FRONTEND_URL
+        !CLIENT_URL
     ) {
         throw new Error("Password reset email service is not configured.");
     }
@@ -35,7 +35,8 @@ export async function sendPasswordResetEmail(email, resetToken) {
         },
     });
 
-    const resetUrl = new URL("/reset-password", FRONTEND_URL);
+    // Claude-assisted: fixed undefined FRONTEND_URL; the configured env variable is CLIENT_URL.
+    const resetUrl = new URL("/reset-password", CLIENT_URL);
     resetUrl.searchParams.set("token", resetToken);
 
     await transporter.sendMail({
