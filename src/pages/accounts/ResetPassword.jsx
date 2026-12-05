@@ -20,7 +20,7 @@ export default function ResetPassword() {
   const [submitted, setSubmitted] = useState(false);
 
 // Owner: Walaa
-// AI Assistance: ChatGPT helped prepare password reset form state.
+// AI Assistance: ChatGPT helped prepare the password reset form state.
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
