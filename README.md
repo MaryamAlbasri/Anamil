@@ -516,7 +516,7 @@ Lighthouse on the live home page (https://anamil.onrender.com, Chrome, Incognito
 |-----|-------------|---------------|----------------|-----|--------------------------|
 | Mobile, before image compression | 77 | 93 | 100 | 91 | 5.7 s |
 | Desktop, before image compression | 89 | 93 | 100 | 91 | |
-| Mobile, after image compression | _to be added after deploy_ | | | | |
+| Mobile, after image compression | 78 | 93 | 100 | 91 | 5.3 s |
 
 Lighthouse's main suggestion was "Improve image delivery": the images in `public/images` were about 8 MB in total (the hero images about 800 KB each). They were compressed in place (same names, smaller files) to about 2.1 MB, so no code had to change.
 
@@ -527,10 +527,8 @@ Learner flow tested on localhost against the API as a seeded learner: open a les
 - MongoDB Atlas network access is open to all IPs (`0.0.0.0/0`) because Render's free plan has no fixed IP; access still requires the database user's password.
 - Development and production use the same database, so running `npm run seed` resets the live data too.
 - **Learner login on the live site:** cart, bookings and orders need a logged-in learner. Until the real JWT login is merged, these pages show "Please log in" on the live site (the test headers only work in development). Fix: merge the auth branch and send the token from the API client.
-- **My bookings, booking details, cancel and review pages** still read from the shared `BookingContext`. Fix: load them from `GET /api/bookings/mine` and use `PATCH /api/bookings/:id/cancel` and `POST /api/reviews`, which are ready and tested.
-- **Reviews:** the "create review" success case could only be tested on the seeded completed booking, because a booking becomes `Completed` through the craftsperson's booking-requests route. Fix: test again once that route is merged.
 - **Delivery fee:** checkout makes one order per craftsperson, so a cart from two craftspeople pays 25 SAR delivery twice. The cart page shows this, but it may surprise users. Fix: one delivery fee per checkout, split across the orders.
-- **Images:** compressed as PNG to keep the same file names. Converting them to WebP would cut them from about 2.1 MB to about 340 KB. Fix: convert to `.webp` and update the image paths in the components.
+- **Performance (mobile 78, LCP 5.3 s):** compressing the PNGs only moved the score from 77 to 78. Lighthouse still reports: image delivery (232 KiB could be saved), the hero image found late because the slideshow loads it from JavaScript ("LCP request discovery"), and render-blocking CSS/fonts (about 600 ms). Fix: convert the images to WebP (tested: about 2.1 MB to 340 KB), preload the first hero image with `fetchpriority="high"` in `index.html`, and load fonts with `display=swap`.
 - **Order number** shows the full database id. Fix: add a short order code to the Order model.
 - **Payments are simulated.** No real card is charged; a card number ending in `0000` is declined on purpose for testing.
 ## Project structure

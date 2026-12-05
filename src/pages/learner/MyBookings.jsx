@@ -1,60 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-// AI Assistance: ChatGPT helped integrate shared booking data.
-import { useBookings } from "../../context/BookingContext";
-const CANCELLED_KEY = "anamil-cancelled-bookings";
-
-const statusStyles = {
-  Pending: "bg-gold/30 text-ink",
-  Confirmed: "bg-green-100 text-green-700",
-  Completed: "bg-blush text-clay",
-  Cancelled: "bg-red-100 text-red-700",
-  Declined: "bg-cream text-muted",
-};
-
-function getCancelledIds() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CANCELLED_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
-}
-
-// Turns "5:00 - 7:00 PM" + date into a real Date for the lesson start
-function getLessonStart(booking) {
-  const parts = booking.time.split("-");
-  const startTime = parts[0].trim();
-  const endTime = parts[1]?.trim() || "";
-  const period = endTime.match(/(AM|PM)$/i)?.[1];
-  const match = startTime.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
-  if (!match) return null;
-
-  let hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  const startPeriod = match[3] || period;
-  if (!startPeriod) return null;
-
-  if (startPeriod.toUpperCase() === "PM" && hours !== 12) hours += 12;
-  if (startPeriod.toUpperCase() === "AM" && hours === 12) hours = 0;
-
-  const date = new Date(`${booking.date}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setHours(hours, minutes, 0, 0);
-  return date;
-}
+import { toPageBooking, getLessonStart, canCancel, formatDate, statusStyles } from "./bookingUtils";
 
 function MyBookings() {
-  // AI Assistance: ChatGPT helped connect MyBookings to shared booking state.
-  const { bookings } = useBookings();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("upcoming");
   const [cancelErrorId, setCancelErrorId] = useState(null);
 
-  // AI Assistance: ChatGPT helped use shared booking statuses.
-  const allBookings = bookings;
+  // Bookings from the API: GET /api/bookings/mine
+  const [allBookings, setAllBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .get("/bookings/mine")
+      .then((data) => setAllBookings(data.map(toPageBooking)))
+      .catch((err) => setError(err.status === 401 ? "Please log in to see your bookings." : err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   const isUpcoming = (booking) => {
     const lessonStart = getLessonStart(booking);
@@ -69,15 +36,9 @@ function MyBookings() {
   const pastBookings = allBookings.filter((booking) => !isUpcoming(booking));
   const visibleBookings = activeTab === "upcoming" ? upcomingBookings : pastBookings;
 
-  const formatDate = (date) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
   const handleCancelClick = (booking) => {
     setCancelErrorId(null);
-    const lessonStart = getLessonStart(booking);
-    const hoursRemaining = lessonStart ? (lessonStart.getTime() - Date.now()) / (1000 * 60 * 60) : -1;
-
-    if (!booking.canCancel || !["Pending", "Confirmed"].includes(booking.status) || hoursRemaining <= 24) {
+    if (!canCancel(booking)) {
       setCancelErrorId(booking.id);
       return;
     }
@@ -88,6 +49,21 @@ function MyBookings() {
     { id: "upcoming", label: "Upcoming", count: upcomingBookings.length },
     { id: "past", label: "Past", count: pastBookings.length },
   ];
+
+  if (loading || error) {
+    return (
+      <>
+        <Navbar />
+        <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12 text-center">
+          <div>
+            <h1 className="font-serif text-4xl italic text-ink">{loading ? "Loading your bookings..." : "Bookings not available"}</h1>
+            {error && <p className="mt-3 text-muted">{error}</p>}
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   return (
     <>

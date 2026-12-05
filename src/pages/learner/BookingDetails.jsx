@@ -1,38 +1,32 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-// AI Assistance: ChatGPT helped connect booking details
-// to the shared BookingContext.
-import { useBookings } from "../../context/BookingContext.jsx";
-
-
-
-// Same status colors as My bookings
-const statusStyles = {
-  Pending: "bg-gold/30 text-ink",
-  Confirmed: "bg-green-100 text-green-700",
-  Completed: "bg-blush text-clay",
-  Cancelled: "bg-red-100 text-red-700",
-  Declined: "bg-cream text-muted",
-};
+import { toPageBooking, canCancel, formatDate, statusStyles } from "./bookingUtils";
 
 function BookingDetails() {
-  const { getBookingById } = useBookings();
-
-  const location = useLocation();
+  const { id } = useParams(); // a MongoDB id (string)
   const [showMore, setShowMore] = useState(false);
 
-  const bookingId = location.pathname.split("/")[2];
-  const booking = getBookingById(bookingId);
+  // Booking from the API: GET /api/bookings/:id
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-
-
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/bookings/${id}`)
+      .then((data) => !cancelled && setBooking(toPageBooking(data)))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   const status = booking?.status ?? null;
-
-  const formatDate = (date) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
   // One info box (label on top, value below)
   const Info = ({ label, value }) => (
@@ -42,6 +36,16 @@ function BookingDetails() {
     </div>
   );
 
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <p className="min-h-[70vh] bg-cream p-16 text-center text-muted">Loading booking...</p>
+        <Footer />
+      </>
+    );
+  }
+
   if (!booking) {
     return (
       <>
@@ -49,7 +53,7 @@ function BookingDetails() {
         <main className="flex min-h-[70vh] items-center justify-center bg-cream px-6 py-12 text-center">
           <div>
             <h1 className="font-serif text-4xl italic text-ink">Booking not found</h1>
-            <p className="mt-3 text-muted">We couldn't find this booking.</p>
+            <p className="mt-3 text-muted">{error || "We couldn't find this booking."}</p>
             <Link to="/my-bookings" className="mt-6 inline-block rounded-full bg-clay px-6 py-3 font-medium text-white">
               Back to my bookings
             </Link>
@@ -104,6 +108,8 @@ function BookingDetails() {
               {showMore && (
                 <div className="mt-3 space-y-1 rounded-2xl bg-cream p-4 text-sm text-muted">
                   <p>Reference: AN-{booking.id}</p>
+                  <p>Payment: {booking.paymentStatus}</p>
+                  {booking.note && <p>Your note: {booking.note}</p>}
                   <p>Status: {status}</p>
                   <p>Demo booking. No real payment was processed.</p>
                 </div>
@@ -128,7 +134,7 @@ function BookingDetails() {
                 My bookings
               </Link>
 
-              {["Pending", "Confirmed"].includes(status) && booking.canCancel && (
+              {canCancel(booking) && (
                 <Link
                   to={`/my-bookings/${booking.id}/cancel`}
                   className="rounded-full px-5 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
