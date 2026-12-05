@@ -11,6 +11,38 @@ import { createError } from "../utils/httpError.js";
 // Protect routes using a Bearer token.
 export async function protect(req, res, next) {
   try {
+
+    // Owner: Walaa
+// AI Assistance: ChatGPT helped restore development-only
+// test authentication while keeping production JWT-only.
+    if (process.env.NODE_ENV !== "production") {
+      const devUserId = req.get("x-user-id");
+      const devUserRole = req.get("x-user-role");
+
+      // Use test headers only when no Bearer token is provided.
+      if (devUserId && devUserRole && !req.get("Authorization")) {
+        if (!mongoose.isValidObjectId(devUserId)) {
+          return next(createError(401, "Invalid development user ID"));
+        }
+
+        const user = await User.findById(devUserId);
+
+        if (
+            !user ||
+            user.status !== "active" ||
+            user.role !== devUserRole
+        ) {
+          return next(createError(401, "Invalid development user"));
+        }
+
+        req.user = {
+          id: user._id.toString(),
+          role: user.role,
+        };
+
+        return next();
+      }
+    }
     const authorization = req.get("Authorization") || "";
     const match = authorization.match(/^Bearer\s+(\S+)$/i);
 
