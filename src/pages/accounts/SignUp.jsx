@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
-import users from "../../data/users";
+import { api } from "../../api/client";
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped connect account registration
+// to the shared API client and MongoDB backend.
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 // AI Assistance: ChatGPT helped implement the Sign Up form,
@@ -20,6 +24,7 @@ export default function SignUp() {
 
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -35,8 +40,7 @@ export default function SignUp() {
     }));
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit(event) {    event.preventDefault();
 
     const newErrors = {};
     const email = form.email.trim().toLowerCase();
@@ -47,10 +51,6 @@ export default function SignUp() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = "Enter a valid email address.";
-    } else if (
-        users.some((user) => user.email.toLowerCase() === email)
-    ) {
-      newErrors.email = "This email is already registered.";
     }
 
     if (!/^05\d{8}$/.test(form.phone.trim())) {
@@ -72,12 +72,44 @@ export default function SignUp() {
 
     setErrors(newErrors);
 
-    if (Object.keys(newErrors).length === 0) {
-      setSuccess(true);
-    } else {
+
+    // AI Assistance: ChatGPT helped submit validated registration
+    // data to the backend and handle duplicate-email errors.
+    if (Object.keys(newErrors).length > 0) {
       setSuccess(false);
+      return;
     }
-  
+
+    setIsSubmitting(true);
+
+    try {
+      await api.post("/auth/register", {
+        role: form.role,
+        name: form.name.trim(),
+        email,
+        phone: form.phone.trim(),
+        city: form.city.trim(),
+        password: form.password,
+      });
+
+      setSuccess(true);
+    } catch (error) {
+      setSuccess(false);
+
+      if (error.status === 409) {
+        setErrors({
+          email: "This email is already registered.",
+        });
+      } else {
+        setErrors({
+          general: error.message || "Unable to create account.",
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+
+
   }
 
   return (
@@ -141,8 +173,15 @@ export default function SignUp() {
               <Input label="City" name="city" value={form.city} onChange={handleChange} placeholder="Enter your city" error={errors.city} required />
               <Input label="Password" name="password" type="password" value={form.password} onChange={handleChange} placeholder="Create a password" error={errors.password} required />
 
-              <Button type="submit" className="w-full">
-                Create Account
+              {/* AI Assistance: ChatGPT helped display registration API errors. */}
+              {errors.general && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {errors.general}
+                  </p>
+              )}
+
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Creating Account..." : "Create Account"}
               </Button>
 
               <p className="text-center text-sm text-muted">

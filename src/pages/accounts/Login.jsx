@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
+import { setToken } from "../../api/client";
 
 // AI Assistance: ChatGPT helped implement this Login page,
 // including form validation, mock authentication,
@@ -29,7 +30,10 @@ export default function Login() {
     setErrors((previous) => ({ ...previous, [name]: "", general: "" }));
   }
 
-  function handleSubmit(event) {
+// Owner: Walaa
+// AI Assistance: ChatGPT helped integrate Login with the real
+// authentication API and JWT-based session handling.
+  async function handleSubmit(event) {
     event.preventDefault();
     const now = Date.now();
 
@@ -54,13 +58,64 @@ export default function Login() {
       return;
     }
 
-    const account = demoAccounts.find((user) => user.email === email && user.password === form.password);
 
-    if (account) {
-      setErrors({});
-      setFailedAttempts(0);
-      setLockedUntil(null);
-      navigate(account.role === "craftsperson" ? "/dashboard/profile" : "/browse");
+    // AI Assistance: ChatGPT helped replace demo login
+    // with real backend authentication and JWT handling.
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+      const response = await fetch(`${apiUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password: form.password,
+        }),
+      });
+
+      if (response.status === 401) {
+        // Invalid credentials: continue to the existing attempt counter.
+      } else if (!response.ok) {
+        setErrors({
+          general: "Unable to log in. Please try again.",
+        });
+        return;
+      } else {
+// Owner: Walaa
+// AI Assistance: ChatGPT helped adapt Login to the
+// standardized API response format.
+        const result = await response.json();
+
+        if (!result.success || !result.data) {
+          throw new Error("Invalid login response.");
+        }
+
+        const data = result.data;
+
+        if (!data.token || !data.user) {
+          throw new Error("Invalid login response.");
+        }
+
+        // Store the JWT for authenticated API requests in this tab.
+        // Owner: Walaa
+        // AI Assistance: ChatGPT helped integrate login token storage
+        // with the shared API client used across Anamil.
+        setToken(data.token);
+        setErrors({});
+        setFailedAttempts(0);
+        setLockedUntil(null);
+
+        navigate(
+            data.user.role === "craftsperson"
+                ? "/dashboard"
+                : "/browse"
+        );
+        return;
+      }
+    } catch {
+      setErrors({
+        general: "Cannot connect to the server. Please try again.",
+      });
       return;
     }
 
