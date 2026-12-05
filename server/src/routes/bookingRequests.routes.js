@@ -160,5 +160,46 @@ router.patch("/:id/decline", protect, requireRole("craftsperson"), async (req, r
 });
 
 
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement booking completion
+// with JWT authentication, ownership and status validation.
+
+// PATCH /api/booking-requests/:id/complete
+router.patch("/:id/complete", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid booking ID.",
+            });
+        }
+
+        // Only a confirmed booking owned by this craftsperson can be completed.
+        const booking = await Booking.findOneAndUpdate(
+            {
+                _id: id,
+                craftsperson: req.user.id,
+                status: "Confirmed",
+            },
+            { $set: { status: "Completed" } },
+            { new: true, runValidators: true }
+        );
+
+        if (!booking) {
+            return res.status(404).json({
+                message: "Confirmed booking not found or cannot be completed.",
+            });
+        }
+
+        return res.status(200).json({
+            message: "Booking completed successfully.",
+            booking,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 
 export default router;
