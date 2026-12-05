@@ -114,4 +114,102 @@ router.get("/mine", protect, requireRole("craftsperson"), async (req, res, next)
     }
 });
 
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement secure lesson updates,
+// ownership verification, editable-field restrictions, and validation.
+
+// PATCH /api/lessons/:id
+router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid lesson ID.",
+            });
+        }
+
+        const lesson = await Lesson.findOne({
+            _id: id,
+            craftsperson: req.user.id,
+        });
+
+        if (!lesson) {
+            return res.status(404).json({
+                message: "Lesson not found.",
+            });
+        }
+
+        // Only these fields can be changed by the lesson owner.
+        const allowedFields = [
+            "craft", "title", "description", "level", "duration",
+            "price", "maxLearners", "location", "image",
+            "slots", "checklist", "isActive",
+        ];
+
+        const updates = req.body;
+
+        if (
+            !updates ||
+            typeof updates !== "object" ||
+            Array.isArray(updates)
+        ) {
+            return res.status(400).json({
+                message: "A valid update object is required.",
+            });
+        }
+
+        const fields = Object.keys(updates);
+
+        if (
+            fields.length === 0 ||
+            fields.some((field) => !allowedFields.includes(field))
+        ) {
+            return res.status(400).json({
+                message: "Invalid or empty lesson updates.",
+            });
+        }
+
+        // Verify the selected craft if it is being changed.
+        if (Object.hasOwn(updates, "craft")) {
+            if (
+                typeof updates.craft !== "string" ||
+                !mongoose.isValidObjectId(updates.craft)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid craft ID.",
+                });
+            }
+
+            const existingCraft = await Craft.findById(updates.craft);
+
+            if (!existingCraft) {
+                return res.status(404).json({
+                    message: "Craft not found.",
+                });
+            }
+        }
+
+        for (const field of fields) {
+            lesson.set(field, updates[field]);
+        }
+
+        await lesson.save();
+
+        return res.status(200).json({
+            message: "Lesson updated successfully.",
+            lesson,
+        });
+    } catch (error) {
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({
+                message: "Invalid lesson data.",
+            });
+        }
+
+        next(error);
+    }
+});
+
 export default router;
