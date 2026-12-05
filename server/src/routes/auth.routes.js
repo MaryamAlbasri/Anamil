@@ -228,4 +228,56 @@ router.post("/forgot-password", async (req, res, next) => {
     }
 });
 
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement secure password
+// reset with token verification, expiry checks, and validation.
+
+// POST /api/auth/reset-password
+router.post("/reset-password", async (req, res, next) => {
+    try {
+        const { token, newPassword } = req.body ?? {};
+
+        if (
+            typeof token !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(token) ||
+            typeof newPassword !== "string" ||
+            newPassword.length < 8
+        ) {
+            return res.status(400).json({
+                message: "A valid reset token and password (8+ characters) are required.",
+            });
+        }
+
+        // Hash the provided token to match the stored token hash.
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        const user = await User.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: new Date() },
+        }).select("+resetPasswordToken +resetPasswordExpires");
+
+        if (!user || user.status !== "active") {
+            return res.status(400).json({
+                message: "Invalid or expired reset token.",
+            });
+        }
+
+        // User model hashes the new password automatically.
+        user.password = newPassword;
+        user.resetPasswordToken = undefined;
+        user.resetPasswordExpires = undefined;
+
+        await user.save();
+
+        return res.status(200).json({
+            message: "Password reset successfully. Please log in.",
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
