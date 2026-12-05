@@ -186,4 +186,46 @@ router.get("/me", protect, async (req, res, next) => {
     }
 });
 
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement secure password reset
+// token generation, hashing, expiry, and generic API responses.
+
+// POST /api/auth/forgot-password
+router.post("/forgot-password", async (req, res, next) => {
+    try {
+        const { email } = req.body ?? {};
+
+        if (typeof email !== "string" || !email.trim()) {
+            return res.status(400).json({
+                message: "A valid email is required.",
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await User.findOne({ email: normalizedEmail });
+
+        if (user && user.status === "active") {
+            const resetToken = crypto.randomBytes(32).toString("hex");
+
+            user.resetPasswordToken = crypto
+                .createHash("sha256")
+                .update(resetToken)
+                .digest("hex");
+
+            user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
+
+            await user.save();
+
+            // TODO: Send resetToken privately through an email service.
+            // Never return the raw token in the API response or logs.
+        }
+
+        return res.status(200).json({
+            message: "If the email is registered, password reset instructions will be sent.",
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
