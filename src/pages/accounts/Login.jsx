@@ -81,7 +81,16 @@ export default function Login() {
         });
         return;
       } else {
-        const data = await response.json();
+// Owner: Walaa
+// AI Assistance: ChatGPT helped adapt Login to the
+// standardized API response format.
+        const result = await response.json();
+
+        if (!result.success || !result.data) {
+          throw new Error("Invalid login response.");
+        }
+
+        const data = result.data;
 
         if (!data.token || !data.user) {
           throw new Error("Invalid login response.");
