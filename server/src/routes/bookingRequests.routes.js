@@ -5,16 +5,19 @@ import mongoose from "mongoose";
 
 // Owner: Walaa
 // Mounted at: /api/booking-requests
-// Planned endpoints:
+// Endpoints:
 //   GET    /                (craftsperson's incoming bookings, ?status=)
 //   PATCH  /:id/accept
 //   PATCH  /:id/decline     (body: reason)
 //   PATCH  /:id/complete
+//
+// Claude-assisted: added a "success" flag to every response so these
+// routes follow the same { success, ... } envelope as the rest of the API.
+// Payload keys (bookings, booking, message) are unchanged, so
+// BookingRequests.jsx and the shared client keep working.
 
 const router = Router();
 
-// Add routes here, e.g.:
-// router.get("/", handler);
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement secure booking request
 // retrieval with craftsperson ownership and status filtering.
@@ -37,6 +40,7 @@ router.get("/", protect, requireRole("craftsperson"), async (req, res, next) => 
             (typeof status !== "string" || !validStatuses.includes(status))
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid booking status.",
             });
         }
@@ -53,12 +57,11 @@ router.get("/", protect, requireRole("craftsperson"), async (req, res, next) => 
             .populate("lesson", "title price")
             .sort({ createdAt: -1 });
 
-        return res.status(200).json({ bookings });
+        return res.status(200).json({ success: true, bookings });
     } catch (error) {
         next(error);
     }
 });
-
 
 
 // Owner: Walaa
@@ -72,6 +75,7 @@ router.patch("/:id/accept", protect, requireRole("craftsperson"), async (req, re
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid booking ID.",
             });
         }
@@ -89,11 +93,13 @@ router.patch("/:id/accept", protect, requireRole("craftsperson"), async (req, re
 
         if (!booking) {
             return res.status(404).json({
+                success: false,
                 message: "Pending booking not found or cannot be accepted.",
             });
         }
 
         return res.status(200).json({
+            success: true,
             message: "Booking accepted successfully.",
             booking,
         });
@@ -101,7 +107,6 @@ router.patch("/:id/accept", protect, requireRole("craftsperson"), async (req, re
         next(error);
     }
 });
-
 
 
 // Owner: Walaa
@@ -116,6 +121,7 @@ router.patch("/:id/decline", protect, requireRole("craftsperson"), async (req, r
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid booking ID.",
             });
         }
@@ -125,6 +131,7 @@ router.patch("/:id/decline", protect, requireRole("craftsperson"), async (req, r
             (typeof reason !== "string" || reason.trim().length > 500)
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Reason must be a text of 500 characters or fewer.",
             });
         }
@@ -146,11 +153,13 @@ router.patch("/:id/decline", protect, requireRole("craftsperson"), async (req, r
 
         if (!booking) {
             return res.status(404).json({
+                success: false,
                 message: "Pending booking not found or cannot be declined.",
             });
         }
 
         return res.status(200).json({
+            success: true,
             message: "Booking declined successfully.",
             booking,
         });
@@ -171,6 +180,7 @@ router.patch("/:id/complete", protect, requireRole("craftsperson"), async (req, 
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid booking ID.",
             });
         }
@@ -188,11 +198,13 @@ router.patch("/:id/complete", protect, requireRole("craftsperson"), async (req, 
 
         if (!booking) {
             return res.status(404).json({
+                success: false,
                 message: "Confirmed booking not found or cannot be completed.",
             });
         }
 
         return res.status(200).json({
+            success: true,
             message: "Booking completed successfully.",
             booking,
         });

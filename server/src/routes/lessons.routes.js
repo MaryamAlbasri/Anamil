@@ -10,17 +10,19 @@ import Booking from "../models/Booking.js";
 
 // Owner: Walaa
 // Mounted at: /api/lessons  (mounted BEFORE lessonDetails.routes.js)
-// Planned endpoints:
+// Endpoints:
 //   GET    /mine            (craftsperson's own lessons)
 //   POST   /                (craftsperson)
 //   PATCH  /:id             (owner only)
 //   DELETE /:id             (owner only)
 //   GET    /:id/stats       (owner only: seats booked, earnings)
+//
+// Claude-assisted: added a "success" flag to every response so these
+// routes follow the same { success, ... } envelope as the rest of the API.
+// Payload keys (lesson, lessons, stats, message) are unchanged, so the
+// shared client and existing pages keep working.
 
 const router = Router();
-
-// Add routes here, e.g.:
-// router.get("/", handler);
 
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement the Create Lesson API
@@ -44,6 +46,7 @@ router.post("/", protect, requireRole("craftsperson"), async (req, res, next) =>
             price < 1
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Valid craft, title, duration, and price are required.",
             });
         }
@@ -53,6 +56,7 @@ router.post("/", protect, requireRole("craftsperson"), async (req, res, next) =>
 
         if (!existingCraft) {
             return res.status(404).json({
+                success: false,
                 message: "Craft not found.",
             });
         }
@@ -82,12 +86,14 @@ router.post("/", protect, requireRole("craftsperson"), async (req, res, next) =>
         });
 
         return res.status(201).json({
+            success: true,
             message: "Lesson created successfully.",
             lesson,
         });
     } catch (error) {
         if (error.name === "ValidationError" || error.name === "CastError") {
             return res.status(400).json({
+                success: false,
                 message: "Invalid lesson data.",
             });
         }
@@ -108,6 +114,7 @@ router.get("/mine", protect, requireRole("craftsperson"), async (req, res, next)
         }).sort({ createdAt: -1 });
 
         return res.status(200).json({
+            success: true,
             lessons,
         });
     } catch (error) {
@@ -127,6 +134,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid lesson ID.",
             });
         }
@@ -138,6 +146,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
 
         if (!lesson) {
             return res.status(404).json({
+                success: false,
                 message: "Lesson not found.",
             });
         }
@@ -157,6 +166,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
             Array.isArray(updates)
         ) {
             return res.status(400).json({
+                success: false,
                 message: "A valid update object is required.",
             });
         }
@@ -168,6 +178,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
             fields.some((field) => !allowedFields.includes(field))
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid or empty lesson updates.",
             });
         }
@@ -179,6 +190,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
                 !mongoose.isValidObjectId(updates.craft)
             ) {
                 return res.status(400).json({
+                    success: false,
                     message: "Invalid craft ID.",
                 });
             }
@@ -187,6 +199,7 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
 
             if (!existingCraft) {
                 return res.status(404).json({
+                    success: false,
                     message: "Craft not found.",
                 });
             }
@@ -199,12 +212,14 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
         await lesson.save();
 
         return res.status(200).json({
+            success: true,
             message: "Lesson updated successfully.",
             lesson,
         });
     } catch (error) {
         if (error.name === "ValidationError" || error.name === "CastError") {
             return res.status(400).json({
+                success: false,
                 message: "Invalid lesson data.",
             });
         }
@@ -226,6 +241,7 @@ router.delete("/:id", protect, requireRole("craftsperson"), async (req, res, nex
         // Validate lesson ID
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid lesson ID.",
             });
         }
@@ -238,12 +254,14 @@ router.delete("/:id", protect, requireRole("craftsperson"), async (req, res, nex
 
         if (!lesson) {
             return res.status(404).json({
+                success: false,
                 message: "Lesson not found.",
             });
         }
 
         if (!lesson.isActive) {
             return res.status(409).json({
+                success: false,
                 message: "Lesson is already inactive.",
             });
         }
@@ -253,13 +271,13 @@ router.delete("/:id", protect, requireRole("craftsperson"), async (req, res, nex
         await lesson.save();
 
         return res.status(200).json({
+            success: true,
             message: "Lesson removed from active listings successfully.",
         });
     } catch (error) {
         next(error);
     }
 });
-
 
 
 // Owner: Walaa
@@ -273,6 +291,7 @@ router.get("/:id/stats", protect, requireRole("craftsperson"), async (req, res, 
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid lesson ID.",
             });
         }
@@ -285,6 +304,7 @@ router.get("/:id/stats", protect, requireRole("craftsperson"), async (req, res, 
 
         if (!lesson) {
             return res.status(404).json({
+                success: false,
                 message: "Lesson not found.",
             });
         }
@@ -311,6 +331,7 @@ router.get("/:id/stats", protect, requireRole("craftsperson"), async (req, res, 
         );
 
         return res.status(200).json({
+            success: true,
             lessonId: lesson._id.toString(),
             stats: {
                 activeBookings,
