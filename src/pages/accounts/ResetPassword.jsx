@@ -27,7 +27,11 @@ export default function ResetPassword() {
   const [resetSuccess, setResetSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+
+  // Owner: Walaa
+  // AI Assistance: ChatGPT helped connect password reset
+  // email requests to the real backend with error handling.
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const cleanedEmail = email.trim();
@@ -39,8 +43,31 @@ export default function ResetPassword() {
     }
 
     setError("");
-    setSubmitted(true);
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(
+          `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api/auth/forgot-password`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: cleanedEmail }),
+          }
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to send reset link. Please try again.");
+      }
+
+      setSubmitted(true);
+    } catch (error) {
+      setError(error.message);
+      setSubmitted(false);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
+
 
 
 
@@ -165,8 +192,8 @@ export default function ResetPassword() {
             <div role="status" className="text-center">
               <h2 className="mb-3 text-xl font-semibold">Check your email</h2>
               <p className="mb-6 text-sm text-muted">
-                This is a demo. In the complete application, a password reset link would be sent if
-                an account exists for this email. The link would be valid for 30 minutes.
+                If an account exists for this email, a password reset link will be sent.
+                The link expires in 15 minutes.
               </p>
               <Link to="/login" className="font-medium text-clay underline">
                 Back to Login
