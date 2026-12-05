@@ -28,6 +28,7 @@ router.post("/register", async (req, res, next) => {
             password.length < 8
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Valid name, email and password (8+ characters) are required.",
             });
         }
@@ -35,6 +36,7 @@ router.post("/register", async (req, res, next) => {
         // Public registration must not create admin accounts
         if (role !== undefined && !["learner", "craftsperson"].includes(role)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid account role.",
             });
         }
@@ -47,6 +49,7 @@ router.post("/register", async (req, res, next) => {
 
         if (existingUser) {
             return res.status(409).json({
+                success: false,
                 message: "An account with this email already exists.",
             });
         }
@@ -62,9 +65,12 @@ router.post("/register", async (req, res, next) => {
         });
 
         // Never return the password or reset-token fields
+        // Owner: Walaa
+        // AI Assistance: ChatGPT helped standardize the
+        // registration API response for the shared client.
         return res.status(201).json({
-            message: "Account created successfully.",
-            user: {
+            success: true,
+            data: {
                 id: user._id.toString(),
                 name: user.name,
                 email: user.email,
@@ -77,12 +83,14 @@ router.post("/register", async (req, res, next) => {
     } catch (error) {
         if (error.code === 11000) {
             return res.status(409).json({
+                success: false,
                 message: "An account with this email already exists.",
             });
         }
 
         if (error.name === "ValidationError") {
             return res.status(400).json({
+                success: false,
                 message: "Invalid registration data.",
             });
         }
