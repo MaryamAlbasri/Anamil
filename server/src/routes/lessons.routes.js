@@ -212,4 +212,51 @@ router.patch("/:id", protect, requireRole("craftsperson"), async (req, res, next
     }
 });
 
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement secure soft deletion
+// with JWT authentication and lesson ownership verification.
+
+// DELETE /api/lessons/:id
+router.delete("/:id", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        // Validate lesson ID
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid lesson ID.",
+            });
+        }
+
+        // Only the lesson owner can delete their lesson.
+        const lesson = await Lesson.findOne({
+            _id: id,
+            craftsperson: req.user.id,
+        });
+
+        if (!lesson) {
+            return res.status(404).json({
+                message: "Lesson not found.",
+            });
+        }
+
+        if (!lesson.isActive) {
+            return res.status(409).json({
+                message: "Lesson is already inactive.",
+            });
+        }
+
+        // Soft delete preserves lesson history and booking references.
+        lesson.isActive = false;
+        await lesson.save();
+
+        return res.status(200).json({
+            message: "Lesson removed from active listings successfully.",
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
