@@ -244,8 +244,16 @@ router.post("/forgot-password", async (req, res, next) => {
             // AI Assistance: ChatGPT helped integrate the password reset
             // email service with the forgot-password API.
 
-            await sendPasswordResetEmail(user.email, resetToken);
-
+            // Owner: Walaa
+            // AI Assistance: ChatGPT helped handle SMTP failures
+            // without exposing account existence or reset tokens.
+            try {
+                await sendPasswordResetEmail(user.email, resetToken);
+            } catch {
+                // Email delivery may fail; never reveal account details.
+                // The API still returns the same generic response.
+                console.error("Password reset email delivery failed.");
+            }
         }
 
         return res.status(200).json({
