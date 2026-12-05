@@ -106,6 +106,7 @@ router.post("/login", async (req, res, next) => {
             !password
         ) {
             return res.status(400).json({
+                success: false,
                 message: "Email and password are required.",
             });
         }
@@ -114,14 +115,17 @@ router.post("/login", async (req, res, next) => {
             email: email.trim().toLowerCase(),
         }).select("+password");
 
+
         if (!user || !(await user.matchPassword(password))) {
             return res.status(401).json({
+                success: false,
                 message: "Invalid email or password.",
             });
         }
 
         if (user.status !== "active") {
             return res.status(403).json({
+                success: false,
                 message: "This account is suspended.",
             });
         }
@@ -138,17 +142,22 @@ router.post("/login", async (req, res, next) => {
             { expiresIn: "2h", algorithm: "HS256" }
         );
 
+        // Owner: Walaa
+        // AI Assistance: ChatGPT helped standardize the login response
+        // while preserving JWT authentication and user information.
         return res.status(200).json({
-            message: "Login successful.",
-            token,
-            user: {
-                id: user._id.toString(),
-                name: user.name,
-                email: user.email,
-                phone: user.phone,
-                city: user.city,
-                role: user.role,
-                status: user.status,
+            success: true,
+            data: {
+                token,
+                user: {
+                    id: user._id.toString(),
+                    name: user.name,
+                    email: user.email,
+                    phone: user.phone,
+                    city: user.city,
+                    role: user.role,
+                    status: user.status,
+                },
             },
         });
     } catch (error) {
