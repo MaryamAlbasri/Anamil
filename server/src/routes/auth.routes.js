@@ -154,4 +154,35 @@ router.post("/login", async (req, res, next) => {
     }
 });
 
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement the protected
+// GET /me endpoint with JWT authentication and safe user responses.
+
+// GET /api/auth/me
+router.get("/me", protect, async (req, res, next) => {
+    try {
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found.",
+            });
+        }
+
+        return res.status(200).json({
+            user: {
+                id: user._id.toString(),
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                city: user.city,
+                role: user.role,
+                status: user.status,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
