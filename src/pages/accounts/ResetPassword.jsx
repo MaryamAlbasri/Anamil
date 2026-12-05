@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Navbar from "../../components/Navbar";
@@ -9,6 +9,12 @@ import Footer from "../../components/Footer";
 // page with email validation and a simulated reset request.
 
 export default function ResetPassword() {
+// Owner: Walaa
+// AI Assistance: ChatGPT helped read the password reset token
+// from the URL to distinguish reset requests from password changes.
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get("token");
+
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
