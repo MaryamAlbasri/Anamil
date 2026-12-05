@@ -3,6 +3,7 @@ import { Router } from "express";
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 import { protect } from "../middleware/auth.js";
+import crypto from "node:crypto";
 
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement the Register API,
