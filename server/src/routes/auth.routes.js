@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 import { protect } from "../middleware/auth.js";
 import crypto from "node:crypto";
+import { sendPasswordResetEmail } from "../services/email.service.js";
 
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement the Register API,
@@ -216,8 +217,12 @@ router.post("/forgot-password", async (req, res, next) => {
 
             await user.save();
 
-            // TODO: Send resetToken privately through an email service.
-            // Never return the raw token in the API response or logs.
+            // Owner: Walaa
+            // AI Assistance: ChatGPT helped integrate the password reset
+            // email service with the forgot-password API.
+
+            await sendPasswordResetEmail(user.email, resetToken);
+
         }
 
         return res.status(200).json({
