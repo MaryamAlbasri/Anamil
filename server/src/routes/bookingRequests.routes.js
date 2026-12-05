@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Booking from "../models/Booking.js";
 import { protect, requireRole } from "../middleware/auth.js";
+import mongoose from "mongoose";
 
 // Owner: Walaa
 // Mounted at: /api/booking-requests
@@ -57,5 +58,49 @@ router.get("/", protect, requireRole("craftsperson"), async (req, res, next) => 
         next(error);
     }
 });
+
+
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement secure booking acceptance
+// with JWT authentication, ownership checks, and atomic status updates.
+
+// PATCH /api/booking-requests/:id/accept
+router.patch("/:id/accept", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid booking ID.",
+            });
+        }
+
+        // Only the assigned craftsperson can accept a pending booking.
+        const booking = await Booking.findOneAndUpdate(
+            {
+                _id: id,
+                craftsperson: req.user.id,
+                status: "Pending",
+            },
+            { $set: { status: "Confirmed" } },
+            { new: true, runValidators: true }
+        );
+
+        if (!booking) {
+            return res.status(404).json({
+                message: "Pending booking not found or cannot be accepted.",
+            });
+        }
+
+        return res.status(200).json({
+            message: "Booking accepted successfully.",
+            booking,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 
 export default router;
