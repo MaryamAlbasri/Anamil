@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "../../components/Button";
 import Tag from "../../components/Tag";
 import CraftspersonLayout from "../../components/CraftspersonLayout";
@@ -34,6 +34,56 @@ function hasLessonDatePassed(date) {
 
 export default function BookingRequests() {
   const { bookings, updateBookingStatus } = useBookings();
+
+  // Owner: Walaa
+// AI Assistance: ChatGPT helped integrate booking requests
+// with the authenticated backend API.
+  const [apiBookings, setApiBookings] = useState([]);
+  const [loadingBookings, setLoadingBookings] = useState(true);
+  const [bookingError, setBookingError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchBookingRequests() {
+      try {
+        const token = sessionStorage.getItem("anamil_token");
+
+        if (!token) {
+          throw new Error("Please log in to view your booking requests.");
+        }
+
+        const apiUrl =
+            import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+        const response = await fetch(`${apiUrl}/api/booking-requests`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load booking requests.");
+        }
+
+        const data = await response.json();
+        setApiBookings(data.bookings ?? []);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setBookingError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingBookings(false);
+        }
+      }
+    }
+
+    fetchBookingRequests();
+
+    return () => controller.abort();
+  }, []);
 
   const [decliningId, setDecliningId] = useState(null);
   const [declineReason, setDeclineReason] = useState("");
@@ -88,6 +138,19 @@ export default function BookingRequests() {
           <p className="mb-8 mt-2 text-sm text-muted">Manage learners' requests for your craft lessons.</p>
 
           {message && <p role="status" className="mb-5 rounded-lg bg-blush p-4 text-sm">{message}</p>}
+
+          {/* AI Assistance: ChatGPT helped display API loading and error states. */}
+          {loadingBookings && (
+              <p role="status" className="mb-4 text-sm text-muted">
+                Loading booking requests...
+              </p>
+          )}
+
+          {bookingError && (
+              <p role="alert" className="mb-4 text-sm text-red-600">
+                {bookingError}
+              </p>
+          )}
 
           <div className="mb-6 grid gap-4 sm:grid-cols-3">
             {["Pending", "Confirmed", "Completed"].map((status) => (
