@@ -95,4 +95,23 @@ router.post("/", protect, requireRole("craftsperson"), async (req, res, next) =>
     }
 });
 
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement the authenticated
+// Get My Lessons API with owner-based filtering.
+
+// GET /api/lessons/mine
+router.get("/mine", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const lessons = await Lesson.find({
+            craftsperson: req.user.id,
+        }).sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            lessons,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export default router;
