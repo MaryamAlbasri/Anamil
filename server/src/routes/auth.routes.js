@@ -167,12 +167,17 @@ router.get("/me", protect, async (req, res, next) => {
 
         if (!user) {
             return res.status(404).json({
+                success: false,
                 message: "User not found.",
             });
         }
 
+        // Owner: Walaa
+// AI Assistance: ChatGPT helped standardize the current-user
+// response to match Anamil's shared API contract.
         return res.status(200).json({
-            user: {
+            success: true,
+            data: {
                 id: user._id.toString(),
                 name: user.name,
                 email: user.email,
@@ -182,6 +187,7 @@ router.get("/me", protect, async (req, res, next) => {
                 status: user.status,
             },
         });
+
     } catch (error) {
         next(error);
     }
