@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
+import { setToken } from "../../api/client";
 
 // AI Assistance: ChatGPT helped implement this Login page,
 // including form validation, mock authentication,
@@ -87,15 +88,17 @@ export default function Login() {
         }
 
         // Store the JWT for authenticated API requests in this tab.
-        sessionStorage.setItem("anamil_token", data.token);
-
+        // Owner: Walaa
+        // AI Assistance: ChatGPT helped integrate login token storage
+        // with the shared API client used across Anamil.
+        setToken(data.token);
         setErrors({});
         setFailedAttempts(0);
         setLockedUntil(null);
 
         navigate(
             data.user.role === "craftsperson"
-                ? "/dashboard/profile"
+                ? "/dashboard"
                 : "/browse"
         );
         return;
