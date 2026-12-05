@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
-import { api } from '../../api/client'
+import { api, getToken } from '../../api/client'
 import ReportButton from '../../components/ReportButton'
 
 export default function CraftspersonProfile() {
@@ -10,8 +10,50 @@ export default function CraftspersonProfile() {
   // Result of the last request: which id it was for, and the profile or the error
   const [result, setResult] = useState({ id: null, person: null, error: null })
   const [tab, setTab] = useState('lessons')
-  // Which lesson the user clicked "Book" on (null = modal closed)
+  // Which lesson a logged-out visitor clicked "Book" on (null = modal closed)
   const [bookingLessonId, setBookingLessonId] = useState(null)
+  // Add to cart: which product is being added, and the result per product
+  const [adding, setAdding] = useState(null)
+  const [cartResult, setCartResult] = useState({})
+  const navigate = useNavigate()
+
+  // Logged in = a real login token, or (in development) the test user
+  const isLoggedIn = () => {
+    if (getToken()) return true
+    if (!import.meta.env.DEV) return false
+    try {
+      return Boolean(JSON.parse(localStorage.getItem('anamil-dev-user'))?.id)
+    } catch {
+      return false
+    }
+  }
+
+  // "Book": logged in -> the lesson page (Hawra's booking flow); otherwise ask to log in
+  function book(lessonId) {
+    if (isLoggedIn()) navigate(`/lessons/${lessonId}`)
+    else setBookingLessonId(lessonId)
+  }
+
+  // "Add to cart": POST /api/cart/items (Hawra's cart API, learners only)
+  async function addToCart(productId) {
+    if (!isLoggedIn()) {
+      navigate('/login')
+      return
+    }
+    setAdding(productId)
+    try {
+      await api.post('/cart/items', { productId, quantity: 1 })
+      setCartResult((r) => ({ ...r, [productId]: { ok: true } }))
+    } catch (err) {
+      const message =
+        err.status === 401 ? 'Please log in to buy.'
+        : err.status === 403 ? 'Only learner accounts can buy.'
+        : err.message
+      setCartResult((r) => ({ ...r, [productId]: { ok: false, message } }))
+    } finally {
+      setAdding(null)
+    }
+  }
 
   // GET /api/craftspeople/:id returns the profile with lessons, products and reviews
   useEffect(() => {
@@ -97,7 +139,7 @@ export default function CraftspersonProfile() {
                   <div className="mt-5 flex items-center justify-between">
                     <span className="font-medium">{l.price} SAR</span>
                     <button
-                      onClick={() => setBookingLessonId(l.id)}
+                      onClick={() => book(l.id)}
                       className="rounded-full bg-clay px-5 py-2 text-sm text-white"
                     >
                       Book
@@ -126,6 +168,23 @@ export default function CraftspersonProfile() {
                         {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
                       </span>
                     </div>
+                    {p.stock > 0 && (
+                      <button
+                        onClick={() => addToCart(p.id)}
+                        disabled={adding === p.id}
+                        className="mt-4 w-full rounded-full bg-clay py-2 text-sm text-white disabled:opacity-60"
+                      >
+                        {adding === p.id ? 'Adding…' : 'Add to cart'}
+                      </button>
+                    )}
+                    {cartResult[p.id]?.ok && (
+                      <p className="mt-2 text-sm text-ink">
+                        Added to your cart. <Link to="/cart" className="text-clay underline">View cart</Link>
+                      </p>
+                    )}
+                    {cartResult[p.id] && !cartResult[p.id].ok && (
+                      <p className="mt-2 text-sm text-red-700">{cartResult[p.id].message}</p>
+                    )}
                     <ReportButton targetType="Product" targetId={p.id} className="mt-3" />
                   </div>
                 </div>
@@ -174,7 +233,7 @@ export default function CraftspersonProfile() {
               to={`/lessons/${bookingLessonId}`}
               className="mt-4 block text-center text-sm text-clay"
             >
-              Continue to booking (demo) →
+              See the lesson details first →
             </Link>
           </div>
         </div>

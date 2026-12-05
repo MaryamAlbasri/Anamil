@@ -1,55 +1,51 @@
-import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { api } from "../../api/client";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Modal from "../../components/Modal";
-import { useBookings } from "../../context/BookingContext.jsx";
-
-
-// Demo policy: cancellation is allowed more than 24 hours before the lesson starts.
-const canCancelBooking = (booking) => {
-  if (!["Pending", "Confirmed"].includes(booking.status)) return false;
-  if (!booking.canCancel) return false;
-
-  const lessonDate = new Date(`${booking.date}T00:00:00`);
-  const hoursRemaining = (lessonDate.getTime() - Date.now()) / (1000 * 60 * 60);
-  return hoursRemaining > 24;
-};
+import { toPageBooking, canCancel } from "./bookingUtils";
 
 function CancelBooking() {
-  // AI Assistance: ChatGPT helped integrate shared booking state.
-  const { getBookingById, updateBookingStatus } = useBookings();
-
   const navigate = useNavigate();
-  const location = useLocation();
-  const bookingId = Number(location.pathname.split("/")[2]);
-  const booking = getBookingById(bookingId);
+  const { id: bookingId } = useParams(); // a MongoDB id (string), not a number
+
+  // Booking from the API: GET /api/bookings/:id
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(true);
   const [isCancelled, setIsCancelled] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
+  useEffect(() => {
+    api
+      .get(`/bookings/${bookingId}`)
+      .then((data) => setBooking(toPageBooking(data)))
+      .catch(() => setBooking(null))
+      .finally(() => setLoading(false));
+  }, [bookingId]);
 
-
-// AI Assistance: ChatGPT helped use the shared cancellation status.
   const alreadyCancelled = booking?.status === "Cancelled";
-  const cancellationAllowed = Boolean(booking) && canCancelBooking(booking);
+  const cancellationAllowed = Boolean(booking) && canCancel(booking);
 
   const handleBack = () => navigate("/my-bookings");
 
-  // AI Assistance: ChatGPT helped connect cancellation
-// to the shared BookingContext.
-  const handleCancel = () => {
-    if (!cancellationAllowed) return;
-
-    const success = updateBookingStatus(bookingId, "Cancelled");
-
-    if (!success) {
-      alert("Unable to cancel this booking. Please try again.");
-      return;
+  // PATCH /api/bookings/:id/cancel (the server checks the 24-hour rule again)
+  const handleCancel = async () => {
+    if (!cancellationAllowed || submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await api.patch(`/bookings/${bookingId}/cancel`, { reason: "Cancelled by the learner" });
+      setIsCancelled(true);
+      setIsModalOpen(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
-
-    setIsCancelled(true);
-    setIsModalOpen(false);
   };
 
   // Shared wrapper: navbar + cream page + footer
@@ -60,6 +56,14 @@ function CancelBooking() {
       <Footer />
     </>
   );
+
+  if (loading) {
+    return (
+      <Page>
+        <p className="text-muted">Loading booking...</p>
+      </Page>
+    );
+  }
 
   if (!booking) {
     return (
@@ -111,6 +115,10 @@ function CancelBooking() {
           <p><span className="text-muted">Time:</span> {booking.time}</p>
         </div>
 
+        {error && (
+          <p role="alert" className="mb-4 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        )}
+
         <div className="flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
@@ -122,9 +130,10 @@ function CancelBooking() {
           <button
             type="button"
             onClick={handleCancel}
-            className="flex-1 rounded-full bg-red-600 py-3 font-medium text-white hover:opacity-90"
+            disabled={submitting}
+            className="flex-1 rounded-full bg-red-600 py-3 font-medium text-white hover:opacity-90 disabled:opacity-40"
           >
-            Yes, cancel
+            {submitting ? "Cancelling..." : "Yes, cancel"}
           </button>
         </div>
       </Modal>
