@@ -103,4 +103,62 @@ router.patch("/:id/accept", protect, requireRole("craftsperson"), async (req, re
 });
 
 
+
+// Owner: Walaa
+// AI Assistance: ChatGPT helped implement booking rejection
+// with ownership checks, reason validation, and atomic status updates.
+
+// PATCH /api/booking-requests/:id/decline
+router.patch("/:id/decline", protect, requireRole("craftsperson"), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { reason } = req.body ?? {};
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid booking ID.",
+            });
+        }
+
+        if (
+            reason !== undefined &&
+            (typeof reason !== "string" || reason.trim().length > 500)
+        ) {
+            return res.status(400).json({
+                message: "Reason must be a text of 500 characters or fewer.",
+            });
+        }
+
+        const booking = await Booking.findOneAndUpdate(
+            {
+                _id: id,
+                craftsperson: req.user.id,
+                status: "Pending",
+            },
+            {
+                $set: {
+                    status: "Declined",
+                    declineReason: typeof reason === "string" ? reason.trim() : "",
+                },
+            },
+            { new: true, runValidators: true }
+        );
+
+        if (!booking) {
+            return res.status(404).json({
+                message: "Pending booking not found or cannot be declined.",
+            });
+        }
+
+        return res.status(200).json({
+            message: "Booking declined successfully.",
+            booking,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+
+
 export default router;
