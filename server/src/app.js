@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import mongoose from "mongoose";
 
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
@@ -24,7 +25,13 @@ import adminDashboardRoutes from "./routes/dashboard/admin.routes.js";
 
 const app = express();
 
+// Render runs the app behind a proxy: trust it so req.ip and HTTPS are read correctly
+app.set("trust proxy", 1);
+
 // Middleware
+// Security headers (helmet): hides "X-Powered-By: Express", blocks MIME sniffing and
+// click-jacking, and sets HSTS for HTTPS. The API only returns JSON, so the defaults fit.
+app.use(helmet());
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
