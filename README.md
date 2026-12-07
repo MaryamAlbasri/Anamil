@@ -799,7 +799,7 @@ server/
 |--------|------|------|
 | Maryam Albasri | Team lead, discovery and admin | Home, AI finder, Browse, teacher profile, How it works, About, admin pages, 404. **Back-end:** server skeleton, models, seed data, crafts, craftspeople, AI, reports, admin API, deployment |
 | Walaa Almarzooq | Accounts and craftsperson | Sign up, log in, password reset, craftsperson dashboard pages, shared booking context, shared Button/Input/Tag. **Back-end:** auth and JWT, lessons, booking requests, craftsperson dashboard API, security |
-| Hawra Alyousif | Learner flow | Lesson details and booking, payment, starter checklist, my bookings, cart, checkout and order pages. **Back-end:** lesson details, bookings, payments, reviews, products, cart, orders, learner dashboard API, live testing |
+| Hawra Alyousif | Learner flow | Lesson details and booking, payment, starter checklist, my bookings, cart, checkout and order pages, My learning dashboard. **Back-end:** lesson details, bookings, payments, reviews, products, cart, orders, learner dashboard API, live testing |
 
 
 **Note on commit authors:** the commits authored as `Hawrza` (`s202363970@kfupm.edu.sa`) were made by Hawra Alyousif (GitHub: `Hawraza`). Her Git email was mistyped at the start, so GitHub did not link them to her account; commits from this point on are linked.

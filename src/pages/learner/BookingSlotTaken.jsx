@@ -1,8 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 
 function BookingSlotTaken() {
+  // The server's 409 message, passed from the payment page
+  const serverMessage = useLocation().state?.message || "";
+  const alreadyBooked = serverMessage === "You already booked this slot";
   const booking = JSON.parse(sessionStorage.getItem("pendingBooking") || "null");
   // Lesson details were saved with the booking on the lesson page
   const lesson = booking?.lesson ? { id: booking.lessonId, ...booking.lesson } : null;
@@ -18,9 +21,15 @@ function BookingSlotTaken() {
             !
           </div>
 
-          <h1 className="mb-3 font-serif text-4xl italic text-ink">This slot was just taken</h1>
+          <h1 className="mb-3 font-serif text-4xl italic text-ink">
+            {alreadyBooked ? "You already booked this slot" : "This slot was just taken"}
+          </h1>
           <p className="mb-6 text-muted">
-            Someone booked this time a moment before you. Please pick another time.
+            {alreadyBooked
+              ? "You have a booking for this lesson at this time. You can find it in My bookings."
+              : serverMessage
+                ? `${serverMessage}. Please pick another time.`
+                : "Someone booked this time a moment before you. Please pick another time."}
           </p>
 
           {booking && lesson && (
@@ -39,11 +48,16 @@ function BookingSlotTaken() {
           )}
 
           <Link
-            to={`/lessons/${lessonId}`}
+            to={alreadyBooked ? "/my-bookings" : `/lessons/${lessonId}`}
             className="block w-full rounded-full bg-clay py-3 font-medium text-white hover:opacity-90"
           >
-            Choose another time
+            {alreadyBooked ? "Go to my bookings" : "Choose another time"}
           </Link>
+          {alreadyBooked && (
+            <Link to={`/lessons/${lessonId}`} className="mt-3 block text-sm font-medium text-clay underline">
+              Choose another time
+            </Link>
+          )}
 
           <p className="mt-5 text-xs text-muted">No payment has been taken.</p>
         </div>
