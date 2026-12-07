@@ -49,7 +49,8 @@ function LessonPayment() {
         sessionStorage.setItem("paymentFailedSource", "lesson");
         navigate("/payment-failed");
       } else if (err.status === 409) {
-        navigate("/slot-taken");
+        // Show the server's reason: "This slot is fully booked" or "You already booked this slot"
+        navigate("/slot-taken", { state: { message: err.message } });
       } else {
         setError(err.message);
       }

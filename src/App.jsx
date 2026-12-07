@@ -37,6 +37,8 @@ import BookingDetails from './pages/learner/BookingDetails'
 import CancelBooking from './pages/learner/CancelBooking'
 import ReviewLesson from './pages/learner/ReviewLesson'
 import OrderDetails from './pages/learner/OrderDetails'
+import LearnerOverview from './pages/learner/LearnerOverview'
+
 
 export default function App() {
   return (
@@ -67,6 +69,7 @@ export default function App() {
       <Route path="/lessons/:id/payment" element={<LessonPayment />} />
       <Route path="/lessons/:id/checklist" element={<Checklist />} />
       <Route path="/my-bookings" element={<MyBookings />} />
+      <Route path="/my-learning" element={<LearnerOverview />} />
       <Route path="/cart" element={<Cart />} />
       <Route path="/checkout/payment" element={<OrderPayment />} />
       <Route path="/order-confirmation" element={<OrderConfirmation />} />

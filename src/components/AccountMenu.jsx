@@ -13,7 +13,8 @@ const ROLE_LINKS = {
     { to: '/', label: 'Visit Anamil', studio: true },
     { to: 'PUBLIC_PAGE', label: 'View my public page' },
   ],
-  learner: [
+    learner: [
+    { to: '/my-learning', label: 'My learning' },
     { to: '/my-bookings', label: 'My bookings' },
     { to: '/cart', label: 'My cart' },
   ],
