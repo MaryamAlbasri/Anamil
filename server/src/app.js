@@ -1,8 +1,10 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import mongoose from "mongoose";
 
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
+import { loginLimiter, forgotPasswordLimiter } from "./middleware/rateLimit.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import craftRoutes from "./routes/crafts.routes.js";
@@ -24,7 +26,13 @@ import adminDashboardRoutes from "./routes/dashboard/admin.routes.js";
 
 const app = express();
 
+// Render runs the app behind a proxy: trust it so req.ip and HTTPS are read correctly
+app.set("trust proxy", 1);
+
 // Middleware
+// Security headers (helmet): hides "X-Powered-By: Express", blocks MIME sniffing and
+// click-jacking, and sets HSTS for HTTPS. The API only returns JSON, so the defaults fit.
+app.use(helmet());
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -44,6 +52,9 @@ app.get("/api/health", (req, res) => {
 });
 
 // Routers (owner in brackets)
+// Rate limits on the two auth routes that attackers would hammer (Phase 6 security)
+app.use("/api/auth/login", loginLimiter);
+app.use("/api/auth/forgot-password", forgotPasswordLimiter);
 app.use("/api/auth", authRoutes); // Walaa
 app.use("/api/crafts", craftRoutes); // Maryam
 app.use("/api/craftspeople", craftspeopleRoutes); // Maryam

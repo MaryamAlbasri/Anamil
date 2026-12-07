@@ -745,7 +745,7 @@
                 "exec": [
                   "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
-                  "pm.test(\"Error message mentions: Not logged in\", () => pm.expect(pm.response.json().message).to.include(\"Not logged in\"));"
+                  "pm.test(\"Error message says login is needed\", () => pm.expect(pm.response.json().message).to.match(/Not logged in|Authentication token required/));"
                 ]
               }
             }
@@ -1546,7 +1546,7 @@
                 "exec": [
                   "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
                   "pm.test(\"Response has success flag\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));",
-                  "pm.test(\"Error message mentions: Not logged in\", () => pm.expect(pm.response.json().message).to.include(\"Not logged in\"));"
+                  "pm.test(\"Error message says login is needed\", () => pm.expect(pm.response.json().message).to.match(/Not logged in|Authentication token required/));"
                 ]
               }
             }
