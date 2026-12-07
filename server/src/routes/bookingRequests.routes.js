@@ -54,7 +54,7 @@ router.get("/", protect, requireRole("craftsperson"), async (req, res, next) => 
 
         const bookings = await Booking.find(filter)
             .populate("learner", "name email")
-            .populate("lesson", "title price")
+            .populate("lesson", "title price location")
             .sort({ createdAt: -1 });
 
         return res.status(200).json({ success: true, bookings });

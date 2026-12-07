@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import Button from "../../components/Button";
 import Tag from "../../components/Tag";
 import CraftspersonLayout from "../../components/CraftspersonLayout";
-import { useBookings } from "../../context/BookingContext.jsx";
 // Owner: Walaa
 // AI Assistance: ChatGPT helped integrate shared JWT token handling.
-import { getToken } from "../../api/client";
+// Claude-assisted: all requests now go through the shared API client
+// (Vite proxy in development, VITE_API_URL in production) instead of a
+// direct fetch, which CORS blocked when running locally. The unused
+// BookingContext import was removed because the page reads from the API.
+import { api, getToken } from "../../api/client";
 
 
 // AI Assistance: ChatGPT helped integrate BookingRequests
@@ -37,8 +40,6 @@ function hasLessonDatePassed(date) {
 }
 
 export default function BookingRequests() {
-  const { bookings, updateBookingStatus } = useBookings();
-
   // Owner: Walaa
 // AI Assistance: ChatGPT helped integrate booking requests
 // with the authenticated backend API.
@@ -47,38 +48,29 @@ export default function BookingRequests() {
   const [bookingError, setBookingError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
+    let ignore = false;
 
     async function fetchBookingRequests() {
       try {
-        const token = getToken();
-
-        if (!token) {
+        if (!getToken()) {
           throw new Error("Please log in to view your booking requests.");
         }
 
-        const apiUrl =
-            import.meta.env.VITE_API_URL || "http://localhost:4000";
+        const data = await api.get("/booking-requests");
 
-        const response = await fetch(`${apiUrl}/api/booking-requests`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error("Unable to load booking requests.");
+        if (!ignore) {
+          setApiBookings(data.bookings ?? []);
         }
-
-        const data = await response.json();
-        setApiBookings(data.bookings ?? []);
       } catch (error) {
-        if (error.name !== "AbortError") {
-          setBookingError(error.message);
+        if (!ignore) {
+          setBookingError(
+              error.status === undefined
+                  ? error.message
+                  : "Unable to load booking requests."
+          );
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!ignore) {
           setLoadingBookings(false);
         }
       }
@@ -86,7 +78,9 @@ export default function BookingRequests() {
 
     fetchBookingRequests();
 
-    return () => controller.abort();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   const [decliningId, setDecliningId] = useState(null);
@@ -95,6 +89,19 @@ export default function BookingRequests() {
   // Owner: Walaa
   // AI Assistance: ChatGPT helped manage booking acceptance loading states.
   const [processingId, setProcessingId] = useState(null);
+
+  // Claude-assisted: the accept/decline/complete answers return the booking
+  // without the populated learner and lesson, so keep those from the list
+  // and only take the new status and decline reason.
+  function applyUpdate(id, updated) {
+    setApiBookings((previous) =>
+        previous.map((item) =>
+            item._id === id
+                ? { ...item, status: updated.status, declineReason: updated.declineReason }
+                : item
+        )
+    );
+  }
 
   // Owner: Walaa
   // AI Assistance: ChatGPT helped connect booking acceptance
@@ -114,39 +121,11 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = getToken();
-
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
-
-      const response = await fetch(
-          `${apiUrl}/api/booking-requests/${id}/accept`,
-          {
-            method: "PATCH",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to accept booking. Please try again.");
-      }
-
-      const data = await response.json();
-
-      setApiBookings((previous) =>
-          previous.map((item) =>
-              item._id === id ? data.booking : item
-          )
-      );
-
+      const data = await api.patch(`/booking-requests/${id}/accept`);
+      applyUpdate(id, data.booking);
       setMessage("Booking accepted successfully.");
-    } catch (error) {
-      setMessage(error.message);
+    } catch {
+      setMessage("Unable to accept booking. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -184,46 +163,15 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = getToken();
-
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      const apiUrl =
-          import.meta.env.VITE_API_URL || "http://localhost:4000";
-
-      const response = await fetch(
-          `${apiUrl}/api/booking-requests/${id}/decline`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              reason: declineReason.trim(),
-            }),
-          }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to decline booking. Please try again.");
-      }
-
-      const data = await response.json();
-
-      setApiBookings((previous) =>
-          previous.map((item) =>
-              item._id === id ? data.booking : item
-          )
-      );
-
+      const data = await api.patch(`/booking-requests/${id}/decline`, {
+        reason: declineReason.trim(),
+      });
+      applyUpdate(id, data.booking);
       setDecliningId(null);
       setDeclineReason("");
       setMessage("Booking declined successfully.");
-    } catch (error) {
-      setMessage(error.message);
+    } catch {
+      setMessage("Unable to decline booking. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -253,40 +201,11 @@ export default function BookingRequests() {
     setMessage("");
 
     try {
-      const token = getToken();
-
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      const apiUrl =
-          import.meta.env.VITE_API_URL || "http://localhost:4000";
-
-      const response = await fetch(
-          `${apiUrl}/api/booking-requests/${id}/complete`,
-          {
-            method: "PATCH",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-      );
-
-      if (!response.ok) {
-        throw new Error("Unable to complete booking. Please try again.");
-      }
-
-      const data = await response.json();
-
-      setApiBookings((previous) =>
-          previous.map((item) =>
-              item._id === id ? data.booking : item
-          )
-      );
-
+      const data = await api.patch(`/booking-requests/${id}/complete`);
+      applyUpdate(id, data.booking);
       setMessage("Lesson marked as completed successfully.");
-    } catch (error) {
-      setMessage(error.message);
+    } catch {
+      setMessage("Unable to complete booking. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -297,14 +216,16 @@ export default function BookingRequests() {
   // Owner: Walaa
   // AI Assistance: ChatGPT helped map MongoDB booking data
   // into the existing Booking Requests UI format.
+  // Claude-assisted: show the learner's name and email instead of the ID.
   const displayedBookings = apiBookings.map((booking) => ({
     id: booking._id,
-    learnerId: booking.learner?._id ?? "N/A",
+    learnerName: booking.learner?.name ?? "Unknown learner",
+    learnerEmail: booking.learner?.email ?? "",
     lesson: booking.lesson?.title ?? "N/A",
     craftsperson: "You",
     date: booking.slot?.date ?? "",
     time: booking.slot?.time ?? "",
-    location: booking.lesson?.location ?? "N/A",
+    location: booking.lesson?.location || "N/A",
     price: booking.price,
     paymentStatus: booking.paymentStatus,
     status: booking.status,
@@ -315,139 +236,146 @@ export default function BookingRequests() {
 
 
   return (
-    <CraftspersonLayout>
+      <CraftspersonLayout>
 
-      <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
-        <div className="mx-auto max-w-4xl">
-          <h1 className="font-serif text-4xl text-clay">Booking Requests</h1>
-          <p className="mb-8 mt-2 text-sm text-muted">Manage learners' requests for your craft lessons.</p>
+        <main className="min-h-screen flex-1 bg-cream px-4 py-10 text-ink">
+          <div className="mx-auto max-w-4xl">
+            <h1 className="font-serif text-4xl text-clay">Booking Requests</h1>
+            <p className="mb-8 mt-2 text-sm text-muted">Manage learners' requests for your craft lessons.</p>
 
-          {message && <p role="status" className="mb-5 rounded-lg bg-blush p-4 text-sm">{message}</p>}
+            {message && <p role="status" className="mb-5 rounded-lg bg-blush p-4 text-sm">{message}</p>}
 
-          {/* AI Assistance: ChatGPT helped display API loading and error states. */}
-          {loadingBookings && (
-              <p role="status" className="mb-4 text-sm text-muted">
-                Loading booking requests...
-              </p>
-          )}
-
-          {bookingError && (
-              <p role="alert" className="mb-4 text-sm text-red-600">
-                {bookingError}
-              </p>
-          )}
-
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
-            {["Pending", "Confirmed", "Completed"].map((status) => (
-              <div key={status} className="rounded-xl bg-white p-5 shadow-sm">
-                <p className="text-sm text-muted">{status}</p>
-                <p className="mt-2 text-3xl font-semibold">
-                  {displayedBookings.filter((booking) => booking.status === status).length}
+            {/* AI Assistance: ChatGPT helped display API loading and error states. */}
+            {loadingBookings && (
+                <p role="status" className="mb-4 text-sm text-muted">
+                  Loading booking requests...
                 </p>
-              </div>
-            ))}
-          </div>
-
-          <section className="space-y-4">
-            {!loadingBookings && !bookingError && displayedBookings.length === 0 && (
-                <p className="rounded-xl bg-white p-6 text-muted">No booking requests found.</p>
             )}
 
-            {displayedBookings.map((booking) => (              <article key={booking.id} className="rounded-2xl bg-white p-6 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-semibold">Booking #{booking.id}</h2>
-                    <p className="text-sm text-muted">Learner ID: {booking.learnerId ?? "N/A"}</p>
+            {bookingError && (
+                <p role="alert" className="mb-4 text-sm text-red-600">
+                  {bookingError}
+                </p>
+            )}
+
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+              {["Pending", "Confirmed", "Completed"].map((status) => (
+                  <div key={status} className="rounded-xl bg-white p-5 shadow-sm">
+                    <p className="text-sm text-muted">{status}</p>
+                    <p className="mt-2 text-3xl font-semibold">
+                      {displayedBookings.filter((booking) => booking.status === status).length}
+                    </p>
                   </div>
-                  <Tag variant={getTagVariant(booking.status)}>{booking.status}</Tag>
-                </div>
-
-                <div className="space-y-2 text-sm">
-                  <p><strong>Lesson:</strong> {booking.lesson ?? "N/A"}</p>
-                  <p><strong>Craftsperson:</strong> {booking.craftsperson ?? "N/A"}</p>
-                  <p><strong>Date:</strong> {booking.date ?? "N/A"}</p>
-                  <p><strong>Time:</strong> {booking.time ?? "N/A"}</p>
-                  <p><strong>Location:</strong> {booking.location ?? "N/A"}</p>
-                  <p><strong>Price:</strong> {booking.price ?? 0} SAR</p>
-                  <p><strong>Payment:</strong> {booking.paymentStatus ?? "N/A"}</p>
-                  {booking.note && <p><strong>Learner note:</strong> {booking.note}</p>}
-                  {booking.status === "Declined" && booking.declineReason && (
-                    <p className="text-red-600"><strong>Decline reason:</strong> {booking.declineReason}</p>
-                  )}
-                </div>
-
-                {booking.status === "Pending" && (
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <Button
-                        disabled={processingId !== null}
-                        onClick={() => acceptBooking(booking.id)}
-                    >
-                      {processingId === booking.id ? "Accepting..." : "Accept"}
-                    </Button>
-
-                    <Button
-                        disabled={processingId !== null}
-                        variant="secondary"
-                        onClick={() => startDecline(booking.id)}
-                    >
-                      Decline
-                    </Button>
-                  </div>
-                )}
-
-                {booking.status === "Confirmed" && hasLessonDatePassed(booking.date) && (
-                      <div className="mt-5">
-                        <Button
-                            disabled={processingId !== null}
-                            onClick={() => markCompleted(booking.id)}
-                        >
-                          {processingId === booking.id ? "Completing..." : "Mark as Completed"}
-                        </Button>
-                      </div>
-                )}
-
-
-              </article>
-            ))}
-          </section>
-
-          {decliningId !== null && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-              <div role="dialog" aria-modal="true" aria-labelledby="decline-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
-                <h2 id="decline-title" className="mb-3 text-xl font-semibold">Decline Booking</h2>
-                <label htmlFor="decline-reason" className="mb-2 block text-sm">Reason (optional)</label>
-                <textarea
-                  id="decline-reason"
-                  value={declineReason}
-                  onChange={(event) => setDeclineReason(event.target.value)}
-                  maxLength={500}
-                  rows={4}
-                  placeholder="Reason for declining..."
-                  className="anamil-input"
-                />
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <Button
-                      type="button"
-                      disabled={processingId !== null}
-                      onClick={confirmDecline}
-                  >
-                    {processingId !== null ? "Declining..." : "Confirm Decline"}
-                  </Button>                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setDecliningId(null);
-                      setDeclineReason("");
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
+              ))}
             </div>
-          )}
-        </div>
-      </main>
-    </CraftspersonLayout>
+
+            <section className="space-y-4">
+              {!loadingBookings && !bookingError && displayedBookings.length === 0 && (
+                  <p className="rounded-xl bg-white p-6 text-muted">No booking requests found.</p>
+              )}
+
+              {displayedBookings.map((booking) => (
+                  <article key={booking.id} className="rounded-2xl bg-white p-6 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-xl font-semibold">{booking.lesson}</h2>
+                        <p className="text-sm text-muted">
+                          Learner: {booking.learnerName}
+                          {booking.learnerEmail && ` (${booking.learnerEmail})`}
+                        </p>
+                      </div>
+                      <Tag variant={getTagVariant(booking.status)}>{booking.status}</Tag>
+                    </div>
+
+                    <div className="space-y-2 text-sm">
+                      <p><strong>Date:</strong> {booking.date || "N/A"}</p>
+                      <p><strong>Time:</strong> {booking.time || "N/A"}</p>
+                      <p><strong>Location:</strong> {booking.location}</p>
+                      <p><strong>Price:</strong> {booking.price ?? 0} SAR</p>
+                      <p><strong>Payment:</strong> {booking.paymentStatus ?? "N/A"}</p>
+                      {booking.note && <p><strong>Learner note:</strong> {booking.note}</p>}
+                      {booking.status === "Declined" && booking.declineReason && (
+                          <p className="text-red-600"><strong>Decline reason:</strong> {booking.declineReason}</p>
+                      )}
+                    </div>
+
+                    {booking.status === "Pending" && (
+                        <div className="mt-5 flex flex-wrap gap-3">
+                          <Button
+                              disabled={processingId !== null}
+                              onClick={() => acceptBooking(booking.id)}
+                          >
+                            {processingId === booking.id ? "Accepting..." : "Accept"}
+                          </Button>
+
+                          <Button
+                              disabled={processingId !== null}
+                              variant="secondary"
+                              onClick={() => startDecline(booking.id)}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                    )}
+
+                    {booking.status === "Confirmed" && hasLessonDatePassed(booking.date) && (
+                        <div className="mt-5">
+                          <Button
+                              disabled={processingId !== null}
+                              onClick={() => markCompleted(booking.id)}
+                          >
+                            {processingId === booking.id ? "Completing..." : "Mark as Completed"}
+                          </Button>
+                        </div>
+                    )}
+
+                    {booking.status === "Confirmed" && !hasLessonDatePassed(booking.date) && (
+                        <p className="mt-5 text-xs text-muted">
+                          You can mark this lesson as completed after {booking.date}.
+                        </p>
+                    )}
+                  </article>
+              ))}
+            </section>
+
+            {decliningId !== null && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+                  <div role="dialog" aria-modal="true" aria-labelledby="decline-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
+                    <h2 id="decline-title" className="mb-3 text-xl font-semibold">Decline Booking</h2>
+                    <label htmlFor="decline-reason" className="mb-2 block text-sm">Reason (optional)</label>
+                    <textarea
+                        id="decline-reason"
+                        value={declineReason}
+                        onChange={(event) => setDeclineReason(event.target.value)}
+                        maxLength={500}
+                        rows={4}
+                        placeholder="Reason for declining..."
+                        className="anamil-input"
+                    />
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <Button
+                          type="button"
+                          disabled={processingId !== null}
+                          onClick={confirmDecline}
+                      >
+                        {processingId !== null ? "Declining..." : "Confirm Decline"}
+                      </Button>
+                      <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            setDecliningId(null);
+                            setDeclineReason("");
+                          }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+            )}
+          </div>
+        </main>
+      </CraftspersonLayout>
   );
 }
