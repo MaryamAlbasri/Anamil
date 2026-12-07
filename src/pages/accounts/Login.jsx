@@ -4,16 +4,12 @@ import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
+import { api, ApiError, setToken } from "../../api/client";
 
 // AI Assistance: ChatGPT helped implement this Login page,
 // including form validation, mock authentication,
 // and a demonstration of the account lockout feature.
 
-// Demo credentials only. This is not real authentication.
-const demoAccounts = [
-  { email: "sara@example.com", password: "Demo12345", role: "learner" },
-  { email: "noura@example.com", password: "Demo12345", role: "craftsperson" },
-];
 
 export default function Login() {
   const navigate = useNavigate();
@@ -29,7 +25,10 @@ export default function Login() {
     setErrors((previous) => ({ ...previous, [name]: "", general: "" }));
   }
 
-  function handleSubmit(event) {
+// Owner: Walaa
+// AI Assistance: ChatGPT helped integrate Login with the real
+// authentication API and JWT-based session handling.
+  async function handleSubmit(event) {
     event.preventDefault();
     const now = Date.now();
 
@@ -54,16 +53,44 @@ export default function Login() {
       return;
     }
 
-    const account = demoAccounts.find((user) => user.email === email && user.password === form.password);
 
-    if (account) {
+    // AI Assistance: ChatGPT helped replace demo login
+    // with real backend authentication and JWT handling.
+    // Claude-assisted: use the shared API client (Vite proxy in development,
+    // VITE_API_URL in production) instead of a direct fetch, which was
+    // blocked by CORS when the local server only allowed the live site.
+    try {
+      const data = await api.post("/auth/login", {
+        email,
+        password: form.password,
+      });
+
+      if (!data?.token || !data?.user) {
+        throw new ApiError("Invalid login response.", 500);
+      }
+
+      // Store the JWT for authenticated API requests.
+      // Owner: Walaa
+      // AI Assistance: ChatGPT helped integrate login token storage
+      // with the shared API client used across Anamil.
+      setToken(data.token);
       setErrors({});
       setFailedAttempts(0);
       setLockedUntil(null);
-      navigate(account.role === "craftsperson" ? "/dashboard/profile" : "/browse");
-      return;
-    }
 
+      navigate(data.user.role === "craftsperson" ? "/dashboard" : "/browse");
+      return;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        // Invalid credentials: continue to the existing attempt counter.
+      } else if (error instanceof ApiError && error.status !== 0) {
+        setErrors({ general: error.message || "Unable to log in. Please try again." });
+        return;
+      } else {
+        setErrors({ general: "Cannot connect to the server. Please try again." });
+        return;
+      }
+    }
     const attempts = failedAttempts + 1;
     setFailedAttempts(attempts);
 
@@ -109,10 +136,11 @@ export default function Login() {
               <Link to="/signup" className="font-medium text-clay underline">Sign up</Link>
             </p>
 
+            {/* Claude-assisted: updated demo logins to the seeded @anamil.test accounts. */}
             <p className="rounded-lg bg-cream p-3 text-center text-xs text-muted">
-              Demo: <span className="text-ink">sara@example.com</span> (learner) or{" "}
-              <span className="text-ink">noura@example.com</span> (craftsperson), password{" "}
-              <span className="text-ink">Demo12345</span>
+              Demo: <span className="text-ink">sara@anamil.test</span> (learner) or{" "}
+              <span className="text-ink">noura@anamil.test</span> (craftsperson), password{" "}
+              <span className="text-ink">Anamil-demo-2026</span>
             </p>
           </form>
         </div>
