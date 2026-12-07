@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 import { protect } from "../middleware/auth.js";
 import crypto from "node:crypto";
 import { sendPasswordResetEmail } from "../services/email.service.js";
+import mongoose from "mongoose";
+import Craft from "../models/Craft.js";
 
 // Owner: Walaa
 // AI Assistance: ChatGPT helped implement the Register API,
@@ -175,6 +177,59 @@ router.post("/login", async (req, res, next) => {
 // AI Assistance: ChatGPT helped implement the protected
 // GET /me endpoint with JWT authentication and safe user responses.
 
+// Owner: Walaa
+// Claude-assisted: shared shape for GET and PATCH /api/auth/me.
+// Never returns the password or reset-token fields.
+function toCurrentUser(user) {
+    const data = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        city: user.city,
+        role: user.role,
+        status: user.status,
+    };
+
+    if (user.role === "craftsperson") {
+        const profile = user.craftspersonProfile ?? {};
+        data.craftspersonProfile = {
+            craft: profile.craft ? profile.craft.toString() : "",
+            experience: profile.experience ?? "",
+            style: profile.style ?? "",
+            teaching: profile.teaching ?? "",
+            bio: profile.bio ?? "",
+            image: profile.image ?? "",
+            photos: profile.photos ?? [],
+            verification: {
+                status: profile.verification?.status ?? "none",
+                reason: profile.verification?.reason ?? "",
+            },
+        };
+    }
+
+    return data;
+}
+
+const ACCOUNT_FIELDS = ["name", "phone", "city"];
+const PROFILE_TEXT_LIMITS = { experience: 500, style: 500, teaching: 500, bio: 2000 };
+const PROFILE_FIELDS = ["craft", "photos", ...Object.keys(PROFILE_TEXT_LIMITS)];
+const MAX_PHOTOS = 3;
+// About 150 KB per photo once the browser has resized it.
+const MAX_PHOTO_LENGTH = 200000;
+
+// A photo is a resized JPEG/PNG data URL from the page, a seeded /images/ path,
+// or an https link. Anything else is rejected.
+function isValidPhoto(value) {
+    return (
+        typeof value === "string" &&
+        value.length <= MAX_PHOTO_LENGTH &&
+        (/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(value) ||
+            /^\/images\/[\w.-]+$/.test(value) ||
+            /^https:\/\/\S+$/.test(value))
+    );
+}
+
 // GET /api/auth/me
 router.get("/me", protect, async (req, res, next) => {
     try {
@@ -190,19 +245,143 @@ router.get("/me", protect, async (req, res, next) => {
         // Owner: Walaa
         // AI Assistance: ChatGPT helped standardize the current-user
         // response to match Anamil's shared API contract.
+        // Claude-assisted: also returns the craftsperson profile so the
+        // studio "My profile" page can load the saved values.
         return res.status(200).json({
             success: true,
-            data: {
-                id: user._id.toString(),
-                name: user.name,
-                email: user.email,
-                phone: user.phone,
-                city: user.city,
-                role: user.role,
-                status: user.status,
-            },
+            data: toCurrentUser(user),
         });
     } catch (error) {
+        next(error);
+    }
+});
+
+// Owner: Walaa
+// Claude-assisted: lets a logged-in user update their own account,
+// and a craftsperson update their studio profile (craft, notes, bio, photos).
+
+// PATCH /api/auth/me
+router.patch("/me", protect, async (req, res, next) => {
+    try {
+        const updates = req.body;
+
+        if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid update object is required.",
+            });
+        }
+
+        const fields = Object.keys(updates);
+        const allowed = [...ACCOUNT_FIELDS, ...PROFILE_FIELDS];
+
+        if (fields.length === 0 || fields.some((field) => !allowed.includes(field))) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or empty profile updates.",
+            });
+        }
+
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found.",
+            });
+        }
+
+        const profileFields = fields.filter((field) => PROFILE_FIELDS.includes(field));
+
+        if (profileFields.length > 0 && user.role !== "craftsperson") {
+            return res.status(403).json({
+                success: false,
+                message: "Only craftspeople can update a craftsperson profile.",
+            });
+        }
+
+        // Account fields
+        if (Object.hasOwn(updates, "name")) {
+            if (typeof updates.name !== "string" || !updates.name.trim() || updates.name.trim().length > 100) {
+                return res.status(400).json({ success: false, message: "Name must be 1 to 100 characters." });
+            }
+            user.name = updates.name.trim();
+        }
+
+        for (const field of ["phone", "city"]) {
+            if (Object.hasOwn(updates, field)) {
+                if (typeof updates[field] !== "string" || updates[field].trim().length > 100) {
+                    return res.status(400).json({ success: false, message: `Invalid ${field}.` });
+                }
+                user[field] = updates[field].trim();
+            }
+        }
+
+        // Craftsperson profile fields
+        if (profileFields.length > 0) {
+            if (!user.craftspersonProfile) {
+                user.craftspersonProfile = {};
+            }
+
+            if (Object.hasOwn(updates, "craft")) {
+                if (typeof updates.craft !== "string" || !mongoose.isValidObjectId(updates.craft)) {
+                    return res.status(400).json({ success: false, message: "Invalid craft ID." });
+                }
+                const craft = await Craft.findById(updates.craft);
+                if (!craft) {
+                    return res.status(404).json({ success: false, message: "Craft not found." });
+                }
+                user.set("craftspersonProfile.craft", craft._id);
+            }
+
+            for (const [field, limit] of Object.entries(PROFILE_TEXT_LIMITS)) {
+                if (Object.hasOwn(updates, field)) {
+                    if (typeof updates[field] !== "string" || updates[field].trim().length > limit) {
+                        return res.status(400).json({
+                            success: false,
+                            message: `${field} must be text of ${limit} characters or fewer.`,
+                        });
+                    }
+                    user.set(`craftspersonProfile.${field}`, updates[field].trim());
+                }
+            }
+
+            if (Object.hasOwn(updates, "photos")) {
+                const photos = updates.photos;
+                if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || !photos.every(isValidPhoto)) {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Upload up to ${MAX_PHOTOS} JPG or PNG photos.`,
+                    });
+                }
+                user.set("craftspersonProfile.photos", photos);
+                // The first photo is used as the profile picture on Browse.
+                user.set("craftspersonProfile.image", photos[0] ?? "");
+            }
+
+            // A new or rejected profile goes to the admin for verification.
+            const status = user.craftspersonProfile.verification?.status ?? "none";
+            if (status === "none" || status === "rejected") {
+                user.set("craftspersonProfile.verification.status", "pending");
+                user.set("craftspersonProfile.verification.reason", "");
+            }
+        }
+
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile updated successfully.",
+            data: toCurrentUser(user),
+        });
+    } catch (error) {
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid profile data.",
+            });
+        }
+
         next(error);
     }
 });
