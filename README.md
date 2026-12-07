@@ -761,7 +761,6 @@ Learner flow tested on localhost against the API as a seeded learner: open a les
 ```
 src/
 ├── components/   Reusable UI (Navbar, Footer, Sidebar, Button, Card, Modal, ...)
-├── context/      BookingContext: shared bookings saved in localStorage
 ├── data/         Sample data (craftspeople, lessons, bookings, orders, products, users)
 ├── pages/
 │   ├── discovery/     Home, Browse, AI finder, teacher profile, About, How it works, 404
