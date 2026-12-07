@@ -1,14 +1,45 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Tag from "../../components/Tag";
 import CraftspersonLayout from "../../components/CraftspersonLayout";
+import { api } from "../../api/client";
 
+// Owner: Walaa (Phase 4 page). Connected to the products API by Hawra (Phase 5/6).
 // AI Assistance: ChatGPT helped implement product management,
-// including form validation, photo previews, editing,
-// and mock product inventory.
+// including form validation, photo previews and editing (W01).
+// Claude (Opus 5.5) helped Hawra save products through the API (H07).
 
 const emptyForm = { name: "", description: "", price: "", stock: "" };
+
+// There is no file storage, so photos are shrunk and saved in the product
+// as small JPEG data URLs (the API accepts up to 1 MB per request).
+const MAX_PHOTO_SIZE = 800;
+
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, MAX_PHOTO_SIZE / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.75));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Unable to read image."));
+    };
+    img.src = url;
+  });
+}
+
+// Product from the API -> photos in the shape the form uses
+const toPhotos = (images = []) =>
+  images.map((src, index) => ({ id: `${index}-${src.slice(-12)}`, name: `Photo ${index + 1}`, src }));
 
 export default function Products() {
   const [form, setForm] = useState({ ...emptyForm });
@@ -17,6 +48,17 @@ export default function Products() {
   const [errors, setErrors] = useState({});
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api
+      .get("/products/mine")
+      .then((data) => setProducts(data))
+      .catch((err) => setLoadError(err.message || "Could not load your products."))
+      .finally(() => setLoading(false));
+  }, []);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -44,15 +86,7 @@ export default function Products() {
 
     try {
       const previews = await Promise.all(
-        files.map(
-          (file) =>
-            new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve({ id: crypto.randomUUID(), name: file.name, src: reader.result });
-              reader.onerror = () => reject(new Error("Unable to read image."));
-              reader.readAsDataURL(file);
-            })
-        )
+        files.map(async (file) => ({ id: crypto.randomUUID(), name: file.name, src: await shrinkPhoto(file) }))
       );
       setPhotos((previous) => [...previous, ...previews]);
       setErrors((previous) => ({ ...previous, photos: "" }));
@@ -72,7 +106,7 @@ export default function Products() {
     setEditingId(null);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const newErrors = {};
     const price = Number(form.price);
@@ -87,24 +121,38 @@ export default function Products() {
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
-    const product = {
-      id: editingId ?? crypto.randomUUID(),
+    const body = {
       name: form.name.trim(),
       description: form.description.trim(),
       price,
       stock,
-      photos: [...photos],
+      images: photos.map((photo) => photo.src),
     };
 
-    if (editingId !== null) {
-      setProducts((previous) => previous.map((item) => (item.id === editingId ? product : item)));
-      setMessage("Product updated successfully!");
-    } else {
-      setProducts((previous) => [...previous, product]);
-      setMessage("Product added successfully!");
+    setSaving(true);
+    setMessage("");
+    try {
+      if (editingId !== null) {
+        const saved = await api.patch(`/products/${editingId}`, body);
+        setProducts((previous) => previous.map((item) => (item.id === editingId ? saved : item)));
+        setMessage("Product updated successfully!");
+      } else {
+        const saved = await api.post("/products", body);
+        setProducts((previous) => [saved, ...previous]);
+        setMessage("Product added successfully!");
+      }
+      resetForm();
+    } catch (err) {
+      // Show the server's field errors (e.g. price, stock) next to the inputs
+      const fieldErrors = {};
+      for (const detail of err.details || []) {
+        if (detail.field) fieldErrors[detail.field] = detail.message;
+      }
+      setErrors((previous) => ({ ...previous, ...fieldErrors }));
+      setMessage(err.message || "Could not save the product. Please try again.");
+    } finally {
+      setSaving(false);
     }
-
-    resetForm();
   }
 
   function editProduct(product) {
@@ -114,18 +162,23 @@ export default function Products() {
       price: String(product.price),
       stock: String(product.stock),
     });
-    setPhotos([...product.photos]);
+    setPhotos(toPhotos(product.images));
     setEditingId(product.id);
     setErrors({});
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function deleteProduct(id) {
+  async function deleteProduct(id) {
     if (!window.confirm("Are you sure you want to delete this product?")) return;
-    setProducts((previous) => previous.filter((product) => product.id !== id));
-    if (editingId === id) resetForm();
-    setMessage("Product deleted successfully.");
+    try {
+      await api.delete(`/products/${id}`);
+      setProducts((previous) => previous.filter((product) => product.id !== id));
+      if (editingId === id) resetForm();
+      setMessage("Product deleted successfully.");
+    } catch (err) {
+      setMessage(err.message || "Could not delete the product. Please try again.");
+    }
   }
 
   return (
@@ -191,7 +244,9 @@ export default function Products() {
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <Button type="submit">{editingId !== null ? "Save Changes" : "Add Product"}</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving..." : editingId !== null ? "Save Changes" : "Add Product"}
+                </Button>
                 <Button type="button" variant="secondary" onClick={resetForm}>Cancel</Button>
               </div>
             </form>
@@ -199,12 +254,14 @@ export default function Products() {
 
           <section className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
             <h2 className="mb-5 text-2xl font-semibold">My Products</h2>
-            {products.length === 0 && <p className="text-muted">No products added yet.</p>}
+            {loading && <p className="text-muted">Loading your products...</p>}
+            {loadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
+            {!loading && !loadError && products.length === 0 && <p className="text-muted">No products added yet.</p>}
 
             <div className="grid gap-5 sm:grid-cols-2">
               {products.map((product) => (
                 <article key={product.id} className="overflow-hidden rounded-xl border border-gray-200">
-                  <img src={product.photos[0]?.src} alt={product.name} className="h-48 w-full object-cover" />
+                  <img src={product.images?.[0] || "/images/pottery.png"} alt={product.name} className="h-48 w-full object-cover" />
                   <div className="space-y-3 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">{product.name}</h3>
