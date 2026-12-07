@@ -37,8 +37,11 @@ async function sendWithBrevoApi({ apiKey, from, to, subject, text }) {
     });
 
     if (!response.ok) {
-        // Only the status is reported; the API key is never logged.
-        throw new Error(`Brevo API responded with status ${response.status}.`);
+        // Report Brevo's own reason (message/code) so it shows in the server logs.
+        // The API key is never included.
+        const data = await response.json().catch(() => ({}));
+        const reason = [data.code, data.message].filter(Boolean).join(" - ") || "no details";
+        throw new Error(`Brevo API error ${response.status}: ${reason}`);
     }
 }
 
