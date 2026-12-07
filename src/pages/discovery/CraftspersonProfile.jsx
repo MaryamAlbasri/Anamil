@@ -43,6 +43,7 @@ export default function CraftspersonProfile() {
     setAdding(productId)
     try {
       await api.post('/cart/items', { productId, quantity: 1 })
+      window.dispatchEvent(new Event('anamil:cart-changed')) // update the cart badge
       setCartResult((r) => ({ ...r, [productId]: { ok: true } }))
     } catch (err) {
       const message =

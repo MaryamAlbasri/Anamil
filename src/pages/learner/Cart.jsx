@@ -82,6 +82,7 @@ function Cart() {
     try {
       const cart = await api.delete(`/cart/items/${id}`);
       setItems(toRows(cart));
+      window.dispatchEvent(new Event("anamil:cart-changed")); // update the cart badge
     } catch (err) {
       setGeneralError(err.message);
     } finally {

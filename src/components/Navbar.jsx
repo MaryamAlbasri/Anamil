@@ -1,12 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import crafts from '../data/crafts'
 import AccountMenu from './AccountMenu'
+import { api, getToken } from '../api/client'
 
 const active = ({ isActive }) => (isActive ? 'text-clay' : '')
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+
+  // Cart badge (Hawra): number of items from GET /api/cart. Hidden when the cart
+  // is empty or the user is not a learner. Pages that change the cart without
+  // leaving the page send the "anamil:cart-changed" event to refresh it.
+  const [cartCount, setCartCount] = useState(0)
+  useEffect(() => {
+    const loadCount = () => {
+      if (!getToken() && !localStorage.getItem('anamil-dev-user')) return setCartCount(0)
+      api.get('/cart').then((cart) => setCartCount(cart.count || 0)).catch(() => setCartCount(0))
+    }
+    loadCount()
+    window.addEventListener('anamil:cart-changed', loadCount)
+    return () => window.removeEventListener('anamil:cart-changed', loadCount)
+  }, [])
 
   return (
     <header className="bg-white">
@@ -33,9 +48,11 @@ export default function Navbar() {
               <path d="M6 7h12l-1.2 12.1a1 1 0 0 1-1 .9H8.2a1 1 0 0 1-1-.9L6 7Z" />
               <path d="M9 7V6a3 3 0 0 1 6 0v1" />
             </svg>
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-clay text-[10px] text-white">
-              2
-            </span>
+            {cartCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-clay text-[10px] text-white">
+                {cartCount}
+              </span>
+            )}
           </NavLink>
           <button className="flex h-8 w-8 items-center justify-center lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? (
